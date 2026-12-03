@@ -15,6 +15,7 @@ ADR фиксируют архитектурные решения проекта 
 | [0009](0009-kubernetes-ingress.md) | Kubernetes и NGINX Ingress как целевая платформа | Accepted, внедрение отложено |
 | [0010](0010-monorepo-modules.md) | Монорепозиторий и модульная структура Gradle | Accepted |
 | [0011](0011-publisher-outbox-retries.md) | Publisher: in-memory outbox, retries и DLQ | Accepted |
+| [0012](0012-ingress-keys-kafka-ack.md) | Ingress: API-ключ, синхронный Kafka ack и DLQ | Accepted |
 
 ## Статусы
 
