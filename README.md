@@ -22,24 +22,23 @@
 - Apache Kafka и Kafka Streams.
 - ClickHouse.
 - PostgreSQL.
-- Docker Compose для локального стенда; Kubernetes для production.
+- Docker Compose для локального стенда.
 
 ## План реализации
 
-Восемь общих задач по элементам схемы:
+Семь общих задач по порядку схемы взаимодействия:
 
-| # | Задача |
+| № | Задача |
 |---|---|
-| [#23](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/23) | Инициализация модулей, контрактов и локального стенда |
-| [#24](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/24) | Сервис подстанций: поток 1500 rps и надёжная отправка |
-| [#25](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/25) | Сервис приёма и реестр PostgreSQL |
-| [#26](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/26) | Kafka: durable inbox, топики, retention |
-| [#27](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/27) | Kafka Streams: дедупликация, окна, роллапы |
-| [#28](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/28) | ClickHouse: raw и агрегаты |
-| [#29](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/29) | Audit API: read-only endpoint и BI |
-| [#30](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/30) | Наблюдаемость, сверка и деплой |
+| 1 | [#23 — Инициализация модулей, контрактов и локального стенда](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/23) |
+| 2 | [#24 — Сервис подстанций: поток 1500 rps и надёжная отправка](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/24) |
+| 3 | [#25 — Сервис приёма и реестр PostgreSQL](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/25) |
+| 4 | [#26 — Kafka: durable inbox, топики и retention](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/26) |
+| 5 | [#27 — Kafka Streams: дедупликация, окна и роллапы](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/27) |
+| 6 | [#28 — ClickHouse: raw и агрегаты](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/28) |
+| 7 | [#29 — Audit API: read-only endpoint и BI](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/29) |
 
-Старые детализированные задачи (#1–#22) закрыты как `superseded` и оставлены для истории.
+Деплой и Kubernetes пока отложены: задача #30 закрыта как `deferred`. Старые детализированные задачи #1–#22 закрыты как `superseded`.
 
 ## С чего начать
 
