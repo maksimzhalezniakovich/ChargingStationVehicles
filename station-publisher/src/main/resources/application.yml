@@ -6,9 +6,26 @@ spring:
     name: station-publisher
 
 publisher:
+  enabled: ${PUBLISHER_ENABLED:true}
   ingress-url: ${INGRESS_URL:http://localhost:8082}
   target-rate: ${PUBLISHER_TARGET_RATE:1500}
-  station-count: ${PUBLISHER_STATION_COUNT:500}
+  station-count: ${PUBLISHER_STATION_COUNT:1500}
+  connectors-per-station: ${PUBLISHER_CONNECTORS_PER_STATION:1}
+  tick-interval: ${PUBLISHER_TICK_INTERVAL:1s}
+  buffer-capacity: ${PUBLISHER_BUFFER_CAPACITY:200000}
+  sender-threads: ${PUBLISHER_SENDER_THREADS:32}
+  api-key: ${PUBLISHER_API_KEY:dev-station-key}
+  profile: ${PUBLISHER_PROFILE:constant}
+  fast-connector-ratio: ${PUBLISHER_FAST_CONNECTOR_RATIO:0.3}
+  dlq-path: ${PUBLISHER_DLQ_PATH:data/publisher-dlq.jsonl}
+  connect-timeout: ${PUBLISHER_CONNECT_TIMEOUT:2s}
+  request-timeout: ${PUBLISHER_REQUEST_TIMEOUT:5s}
+  shutdown-drain-timeout: ${PUBLISHER_SHUTDOWN_DRAIN_TIMEOUT:10s}
+  retry:
+    base-delay: ${PUBLISHER_RETRY_BASE_DELAY:200ms}
+    max-delay: ${PUBLISHER_RETRY_MAX_DELAY:30s}
+    multiplier: ${PUBLISHER_RETRY_MULTIPLIER:2.0}
+    jitter: ${PUBLISHER_RETRY_JITTER:0.2}
 
 management:
   endpoints:
