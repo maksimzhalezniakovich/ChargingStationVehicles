@@ -61,6 +61,13 @@
    ingress, но не перезапуск publisher'а. Постоянные `4xx` пишутся в DLQ-файл
    (`data/publisher-dlq.jsonl`) и не повторяются; `409` считается успехом.
    API-ключ передаётся в `X-API-Key` (по умолчанию `dev-station-key`).
+10. **Ingress подтверждает только после Kafka.** `202` возвращается после
+    `acks=all`; своего outbox у ingress нет — Kafka durable inbox, publisher
+    держит событие до `202`. Реестр в PostgreSQL читается через Caffeine-кэш
+    (TTL 60s), не в горячем пути. Ключ хранится как SHA-256; для демо используется
+    один операторский ключ `dev-station-key`. Невалидные аутентифицированные
+    события уходят в `telemetry.dlq`; rate limit — 10 rps на станцию.
+    Seed: 1500 станций × 1 коннектор через Flyway.
 
 `docs/adr/` — источник истины по решениям. Если решение меняется, добавьте новый ADR,
 а старый пометьте как `Superseded`.
@@ -80,6 +87,7 @@ docker compose up -d            # Kafka, PostgreSQL, ClickHouse, Kafka UI
 docker compose down -v          # остановить и удалить данные
 
 ./gradlew :ingress-service:bootRun
+./gradlew :ingress-service:test      # Testcontainers: Kafka + PostgreSQL
 ./gradlew :streams-aggregator:bootRun
 
 # Нагрузочная проверка publisher'а против mock-ingress (не входит в обычный CI)

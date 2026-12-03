@@ -111,6 +111,43 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 
 В обычном CI нагрузочный тест пропускается.
 
+## Ingress API
+
+`ingress-service` принимает телеметрию и пишет её в Kafka.
+
+```http
+POST /v1/telemetry
+Content-Type: application/json
+X-API-Key: dev-station-key
+```
+
+| Код | Когда |
+|---|---|
+| `202` | Событие записано в `telemetry.raw` с `acks=all` |
+| `400` | Невалидный JSON или JSON Schema |
+| `401` | Ключ отсутствует или невалиден |
+| `403` | Станция/коннектор не принадлежат ключу, отключены или не найдены |
+| `413` | Тело больше `ingress.max-body-bytes` |
+| `415` | `Content-Type` не `application/json` |
+| `429` | Превышен лимит станции; есть `Retry-After` |
+| `503` | Kafka недоступна; есть `Retry-After` |
+
+Ingress добавляет `ingested_at` и `payload_hash` (SHA-256 исходного тела) и публикует
+событие с ключом `station_id`. Невалидные аутентифицированные события уходят в
+`telemetry.dlq`.
+
+```bash
+curl -i -X POST http://localhost:8082/v1/telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: dev-station-key" \
+  --data-binary @docs/examples/telemetry-event.json
+```
+
+Реестр создаётся Flyway при старте: 1500 станций `ST-000001…ST-001500`,
+по одному коннектору `CCS-01`, оператор `demo` и ключ `dev-station-key`.
+Кэш реестра — Caffeine, TTL 60 секунд; PostgreSQL не участвует в горячем пути события.
+Rate limit — 10 rps на станцию (настраивается).
+
 ## План реализации
 
 Семь задач по порядку схемы взаимодействия:
