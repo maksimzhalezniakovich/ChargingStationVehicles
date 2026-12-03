@@ -129,8 +129,10 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 
 ## Разработка
 
-Каждая задача ведётся в отдельной ветке `task/<номер>-<слаг>` и сливается в `main`
-только merge commit после зелёного CI. Прямые коммиты в `main` запрещены.
+Основная ветка разработки — `develop`. Каждая задача ведётся в отдельной ветке
+`task/<номер>-<слаг>` от `develop`; после ревью и зелёного CI она сливается в `develop`
+только merge commit. `main` — ветка релизов, обновляется из `develop` отдельным PR.
+Прямые коммиты в `develop` и `main` запрещены.
 Подробно: [docs/development/git-workflow.md](docs/development/git-workflow.md).
 
 ## Документация
