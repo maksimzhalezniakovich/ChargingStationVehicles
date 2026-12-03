@@ -30,19 +30,30 @@ feature/task branch ──PR──> develop ──release PR──> main
 
 | Префикс | Назначение | Пример |
 |---|---|---|
-| `task/` | задача из GitHub Issues | `task/25-ingress-registry` |
+| `task/` | задача из плана 1–7 | `task/3-ingress-registry` |
 | `fix/` | срочное исправление | `fix/ingress-429-handling` |
 | `chore/` | инфраструктура, документация, зависимости | `chore/develop-workflow` |
 
-Формат: `<префикс>/<номер-задачи>-<краткий-слаг>`; для `fix` и `chore` номер не обязателен.
+Формат: `<префикс>/<номер-задачи>-<краткий-слаг>`. **Номер задачи — порядковый номер
+в плане из 7 задач, а не ID GitHub Issue.** Для `fix` и `chore` номер не обязателен.
 Слаг — строчные латинские буквы, цифры и дефисы.
+
+| № | Задача | Ветка |
+|---|---|---|
+| 1 | Инициализация | `task/1-init` |
+| 2 | Station Publisher | `task/2-publisher` |
+| 3 | Ingress + Registry | `task/3-ingress-registry` |
+| 4 | Kafka | `task/4-kafka` |
+| 5 | Kafka Streams | `task/5-kafka-streams` |
+| 6 | ClickHouse | `task/6-clickhouse` |
+| 7 | Audit API | `task/7-audit-api` |
 
 ## Начало задачи
 
 ```bash
 git switch develop
 git pull --ff-only
-git switch -c task/25-ingress-registry
+git switch -c task/3-ingress-registry
 ```
 
 Перед созданием ветки убедитесь, что рабочее дерево чистое.
@@ -76,7 +87,7 @@ test(streams): cover late events in hourly window
 Ветка пушится в `origin` по мере работы — это резервная копия и основа для PR:
 
 ```bash
-git push -u origin task/25-ingress-registry
+git push -u origin task/3-ingress-registry
 ```
 
 ## Завершение задачи
@@ -97,7 +108,7 @@ git push -u origin task/25-ingress-registry
 4. Создать PR **в `develop`**:
 
    ```bash
-   gh pr create --base develop --head task/25-ingress-registry \
+   gh pr create --base develop --head task/3-ingress-registry \
      --title "feat: ingress and registry" \
      --body "Closes #25"
    ```
