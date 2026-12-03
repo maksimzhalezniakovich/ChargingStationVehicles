@@ -87,8 +87,15 @@ docker compose up -d
 
 Деплой и Kubernetes отложены: задача #30 закрыта как `deferred`.
 
+## Разработка
+
+Каждая задача ведётся в отдельной ветке `task/<номер>-<слаг>` и сливается в `main`
+только merge commit после зелёного CI. Прямые коммиты в `main` запрещены.
+Подробно: [docs/development/git-workflow.md](docs/development/git-workflow.md).
+
 ## Документация
 
+- [Git workflow](docs/development/git-workflow.md)
 - [ADR — архитектурные решения](docs/adr/README.md)
 - [Архитектурный отчёт](docs/architecture/report.html)
 - [Пример события](docs/examples/telemetry-event.json)
