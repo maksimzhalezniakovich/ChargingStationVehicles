@@ -25,6 +25,10 @@ feature/task branch ──PR──> develop ──release PR──> main
 4. **История сохраняется.** Слияние — только merge commit. Squash и rebase при слиянии
    отключены в настройках репозитория.
 5. **`main` — только релизы.** Задачи напрямую в `main` не сливаются.
+6. **PR задачи начинается с номера.** Заголовок: `[3] feat(ingress): ...`.
+   Номер — порядковый номер задачи в плане 1–7. Для `chore`/`fix` — `[chore]`/`[fix]`.
+7. **Ветки после merge сохраняются.** Ветка задачи остаётся в `origin` и локально;
+   автоматическое удаление head-ветки при merge отключено.
 
 ## Именование веток
 
@@ -47,6 +51,25 @@ feature/task branch ──PR──> develop ──release PR──> main
 | 5 | Kafka Streams | `task/5-kafka-streams` |
 | 6 | ClickHouse | `task/6-clickhouse` |
 | 7 | Audit API | `task/7-audit-api` |
+
+## Именование PR
+
+Формат заголовка:
+
+```text
+[<номер-задачи>] <type>(<scope>): <краткое описание>
+```
+
+Примеры:
+
+```text
+[3] feat(ingress): validate telemetry and persist it to Kafka
+[5] feat(streams): aggregate hourly telemetry
+[chore] docs: update git workflow
+[fix] fix(ingress): handle Kafka timeout
+```
+
+Номер в PR совпадает с номером задачи в плане и номером в ветке `task/<номер>-<слаг>`.
 
 ## Начало задачи
 
@@ -109,7 +132,7 @@ git push -u origin task/3-ingress-registry
 
    ```bash
    gh pr create --base develop --head task/3-ingress-registry \
-     --title "feat: ingress and registry" \
+     --title "[3] feat: ingress and registry" \
      --body "Closes #25"
    ```
 
@@ -120,8 +143,10 @@ git push -u origin task/3-ingress-registry
 7. После одобрения слить PR **merge commit**:
 
    ```bash
-   gh pr merge --merge --delete-branch
+   gh pr merge --merge
    ```
+
+   Флаг `--delete-branch` не использовать: ветка задачи должна остаться.
 
 8. Обновить локальный `develop`:
 
@@ -129,6 +154,8 @@ git push -u origin task/3-ingress-registry
    git switch develop
    git pull --ff-only
    ```
+
+   Ветка задачи остаётся в `origin` и локально.
 
 ## Релиз в main
 
@@ -162,7 +189,8 @@ gh pr merge --merge
 - обязательный статус-чек `build`;
 - запрет force push и удаления ветки;
 - применение правил к администраторам;
-- разрешён только merge commit (squash и rebase отключены в настройках репозитория).
+- разрешён только merge commit (squash и rebase отключены в настройках репозитория);
+- автоматическое удаление head-ветки после merge отключено (`delete_branch_on_merge=false`).
 
 Количество обязательных одобрений на GitHub — `0`, потому что автор PR и владелец
 репозитория — один аккаунт. Ревью фиксируется явным одобрением пользователя в чате
@@ -172,5 +200,5 @@ gh pr merge --merge
 
 - Каждая ветка задачи ссылается на issue в PR (`Closes #<номер>`).
 - Merge commit сохраняет все коммиты ветки и историю решений.
-- После merge ветка удаляется автоматически, issue закрывается.
+- После merge ветка задачи остаётся в `origin` и локально, issue закрывается.
 - `develop` — ветка по умолчанию; `main` — только релизы.
