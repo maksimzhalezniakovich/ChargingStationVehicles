@@ -133,7 +133,7 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 `task/<номер>-<слаг>` от `develop`; после ревью и зелёного CI она сливается в `develop`
 только merge commit. Заголовок PR задачи начинается с номера из плана: `[3] feat(...)`.
 `main` — ветка релизов, обновляется из `develop` отдельным PR.
-Прямые коммиты в `develop` и `main` запрещены.
+После merge ветки задач сохраняются. Прямые коммиты в `develop` и `main` запрещены.
 Подробно: [docs/development/git-workflow.md](docs/development/git-workflow.md).
 
 ## Документация
