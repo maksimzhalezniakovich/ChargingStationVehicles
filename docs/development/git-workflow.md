@@ -2,21 +2,37 @@
 
 Процесс работы с ветками и историей изменений ChargingStationVehicles.
 
+## Модель веток
+
+```text
+feature/task branch ──PR──> develop ──release PR──> main
+```
+
+- **`develop`** — основная интеграционная ветка и ветка по умолчанию. Сюда сливаются
+  завершённые задачи после ревью.
+- **`main`** — release/production. Обновляется только из `develop` отдельным release-PR.
+- **Ветка задачи** — создаётся от `develop`, живёт до завершения задачи и ревью.
+
+Прямые коммиты и push в `develop` и `main` запрещены. Обе ветки защищены:
+требуется PR и зелёный CI.
+
 ## Основные правила
 
-1. **Одна задача — одна ветка.** Ветка создаётся от актуального `main` и живёт до полного завершения задачи.
-2. **`main` всегда рабочая.** Прямые коммиты и push в `main` запрещены.
-3. **История сохраняется.** Слияние выполняется только merge commit. Squash и rebase при слиянии не используются.
-4. **Коммиты — атомарные.** Один коммит — одно логическое изменение. WIP-коммиты в ветке допустимы.
-5. **CI — обязательное условие merge.** Красный CI блокирует слияние.
+1. **Одна задача — одна ветка.** Ветка создаётся от актуального `develop`.
+2. **Вся работа — в ветке задачи.** Коммиты идут туда, пока задача не завершена.
+3. **Merge только после ревью.** PR открывается в `develop`, CI должен быть зелёным,
+   затем PR ждёт явного одобрения ревьюера. Без одобрения merge не выполняется.
+4. **История сохраняется.** Слияние — только merge commit. Squash и rebase при слиянии
+   отключены в настройках репозитория.
+5. **`main` — только релизы.** Задачи напрямую в `main` не сливаются.
 
 ## Именование веток
 
 | Префикс | Назначение | Пример |
 |---|---|---|
-| `task/` | задача из GitHub Issues | `task/24-station-publisher` |
+| `task/` | задача из GitHub Issues | `task/25-ingress-registry` |
 | `fix/` | срочное исправление | `fix/ingress-429-handling` |
-| `chore/` | инфраструктура, документация, зависимости | `chore/git-workflow` |
+| `chore/` | инфраструктура, документация, зависимости | `chore/develop-workflow` |
 
 Формат: `<префикс>/<номер-задачи>-<краткий-слаг>`; для `fix` и `chore` номер не обязателен.
 Слаг — строчные латинские буквы, цифры и дефисы.
@@ -24,9 +40,9 @@
 ## Начало задачи
 
 ```bash
-git switch main
+git switch develop
 git pull --ff-only
-git switch -c task/24-station-publisher
+git switch -c task/25-ingress-registry
 ```
 
 Перед созданием ветки убедитесь, что рабочее дерево чистое.
@@ -44,7 +60,8 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>
 ```
 
 Типы: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `build`, `ci`.
-Scope — модуль или компонент: `contracts`, `publisher`, `ingress`, `streams`, `clickhouse`, `audit`, `ci`.
+Scope — модуль или компонент: `contracts`, `publisher`, `ingress`, `streams`, `clickhouse`,
+`audit`, `ci`.
 
 Примеры:
 
@@ -59,7 +76,7 @@ test(streams): cover late events in hourly window
 Ветка пушится в `origin` по мере работы — это резервная копия и основа для PR:
 
 ```bash
-git push -u origin task/24-station-publisher
+git push -u origin task/25-ingress-registry
 ```
 
 ## Завершение задачи
@@ -77,45 +94,72 @@ git push -u origin task/24-station-publisher
    git push
    ```
 
-4. Создать PR в `main`:
+4. Создать PR **в `develop`**:
 
    ```bash
-   gh pr create --base main --head task/24-station-publisher \
-     --title "feat: station publisher" \
-     --body "Closes #24"
+   gh pr create --base develop --head task/25-ingress-registry \
+     --title "feat: ingress and registry" \
+     --body "Closes #25"
    ```
 
 5. Дождаться зелёного CI.
-6. Слить PR **merge commit**:
+6. **Дождаться ревью и явного одобрения.** GitHub не позволяет владельцу репозитория
+   одобрить собственный PR, поэтому формальное ревью фиксируется в чате/комментарии:
+   merge выполняется только после команды ревьюера.
+7. После одобрения слить PR **merge commit**:
 
    ```bash
    gh pr merge --merge --delete-branch
    ```
 
-7. Убедиться, что issue закрыт, и обновить локальный `main`:
+8. Обновить локальный `develop`:
 
    ```bash
-   git switch main
+   git switch develop
    git pull --ff-only
    ```
 
+## Релиз в main
+
+Когда `develop` готов к релизу и есть явное указание:
+
+```bash
+gh pr create --base main --head develop \
+  --title "release: <версия>" \
+  --body "Release from develop"
+# CI + ревью
+gh pr merge --merge
+```
+
+`main` не принимает ветки задач — только `develop` через release-PR.
+
 ## Что запрещено
 
-- Коммитить напрямую в `main`.
-- Делать `git push --force` в `main`.
+- Коммитить напрямую в `develop` или `main`.
+- Делать `git push --force` в `develop` или `main`.
 - Сливать PR с красным CI.
+- Сливать PR без ревью и явного одобрения.
 - Использовать squash или rebase при слиянии.
 - Смешивать в одной ветке несколько несвязанных задач.
 - Коммитить секреты, `.env`, локальные IDE-файлы и артефакты сборки.
 
-## Исключения
+## Защита веток на GitHub
 
-- **Срочный fix:** ветка `fix/<слаг>` от `main`, PR, merge commit. Если fix нужен в обход очереди задач — тот же процесс, но с пометкой `priority:P0` в PR.
-- **Несколько задач в одной ветке не допускаются.** Если задача разрастается, её нужно разделить на несколько issue и веток.
+Для `develop` и `main` включено:
+
+- обязательный PR перед merge;
+- обязательный статус-чек `build`;
+- запрет force push и удаления ветки;
+- применение правил к администраторам;
+- разрешён только merge commit (squash и rebase отключены в настройках репозитория).
+
+Количество обязательных одобрений на GitHub — `0`, потому что автор PR и владелец
+репозитория — один аккаунт. Ревью фиксируется явным одобрением пользователя в чате
+перед командой merge.
 
 ## Связь с GitHub
 
 - Каждая ветка задачи ссылается на issue в PR (`Closes #<номер>`).
 - Merge commit сохраняет все коммиты ветки и историю решений.
-- После merge ветка удаляется, issue закрывается автоматически.
-- Branch protection для `main` (PR + CI) рекомендуется включить в настройках репозитория.
+- После merge ветка удаляется автоматически, issue закрывается.
+- `develop` — ветка по умолчанию; `main` — только релизы.
