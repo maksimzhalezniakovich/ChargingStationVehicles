@@ -1,0 +1,21 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: station-publisher
+
+publisher:
+  ingress-url: ${INGRESS_URL:http://localhost:8082}
+  target-rate: ${PUBLISHER_TARGET_RATE:1500}
+  station-count: ${PUBLISHER_STATION_COUNT:500}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

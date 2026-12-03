@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ChargingStationVehicles — Архитектура приложения</title>
+<style>
+  :root{
+    --navy:#0e2438;
+    --ink:#1b2a38;
+    --muted:#5d6f7e;
+    --line:#d7e0e7;
+    --soft:#f5f8fa;
+    --accent:#0f7c86;
+    --accent-soft:#e7f3f4;
+    --amber:#b45309;
+    --amber-soft:#fdf5ea;
+    --red:#a33a2b;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Segoe UI","Inter",Arial,sans-serif;
+    font-size:11.4pt;
+    line-height:1.45;
+    color:var(--ink);
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  @page{size:A4;margin:0.62in 0.55in 0.72in 0.55in;}
+  .page-break{break-before:page;}
+  h1,h2,h3{color:var(--navy);margin:0;}
+  h2{
+    font-size:18pt;
+    line-height:1.2;
+    margin:0 0 8pt;
+    padding-bottom:5pt;
+    border-bottom:2.5px solid var(--accent);
+    break-after:avoid;
+  }
+  h2 .num{
+    display:inline-block;
+    min-width:24pt;
+    background:var(--navy);
+    color:#fff;
+    text-align:center;
+    border-radius:3pt;
+    font-size:12pt;
+    padding:2pt 5pt;
+    margin-right:8pt;
+    vertical-align:2pt;
+  }
+  h3{font-size:13pt;margin:12pt 0 5pt;break-after:avoid;}
+  p{margin:0 0 7pt;}
+  .lead{font-size:11.8pt;color:#26394b;break-after:avoid;}
+  .small{font-size:9.6pt;}
+  .muted{color:var(--muted);}
+  .mono,code{font-family:Consolas,"Cascadia Mono",monospace;font-size:9.6pt;}
+  ul,ol{margin:0 0 8pt;padding-left:18pt;}
+  li{margin:0 0 4pt;}
+  strong{color:#10263a;}
+  table{width:100%;border-collapse:collapse;margin:5pt 0 9pt;font-size:10pt;}
+  thead{display:table-header-group;}
+  th{
+    background:var(--navy);
+    color:#fff;
+    text-align:left;
+    font-weight:600;
+    padding:5pt 6pt;
+    border:1px solid var(--navy);
+  }
+  td{
+    padding:4.5pt 6pt;
+    border:1px solid var(--line);
+    vertical-align:top;
+  }
+  tbody tr:nth-child(even) td{background:#fafcfd;}
+  tr{break-inside:avoid;}
+  .callout{
+    border-left:4pt solid var(--accent);
+    background:var(--accent-soft);
+    padding:9pt 11pt;
+    margin:8pt 0 10pt;
+    break-inside:avoid;
+  }
+  .callout.warn{border-left-color:var(--amber);background:var(--amber-soft);}
+  .callout.risk{border-left-color:var(--red);background:#fbeeeb;}
+  .callout .t{font-weight:700;color:var(--navy);display:block;margin-bottom:3pt;font-size:10.8pt;}
+  .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7pt;margin:8pt 0 10pt;}
+  .kpi{
+    border:1px solid var(--line);
+    border-top:3.5pt solid var(--accent);
+    background:#fff;
+    padding:7pt 8pt;
+    break-inside:avoid;
+  }
+  .kpi .v{font-size:17pt;font-weight:700;color:var(--navy);line-height:1.1;}
+  .kpi .l{font-size:9pt;color:var(--muted);margin-top:2pt;}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14pt;}
+  .box{border:1px solid var(--line);background:#fff;padding:9pt 11pt;break-inside:avoid;}
+  .box .bt{font-weight:700;color:var(--navy);font-size:10.8pt;margin-bottom:4pt;}
+  .schema{break-inside:avoid;}
+  .figure{break-inside:avoid;margin:0 0 8pt;}
+  svg{width:100%;height:auto;display:block;margin:3pt 0 2pt;break-inside:avoid;}
+  .cap{font-size:9.2pt;color:var(--muted);text-align:center;margin:0;}
+  .layer-table{font-size:9.8pt;break-inside:avoid;}
+  .tech{
+    border:1px solid var(--line);
+    border-left:4pt solid var(--accent);
+    background:#fff;
+    padding:8pt 11pt;
+    margin:0 0 8pt;
+    break-inside:avoid;
+  }
+  .tech .th{display:flex;align-items:baseline;gap:8pt;margin-bottom:3pt;}
+  .tech .tn{
+    font-size:9.5pt;font-weight:700;color:#fff;background:var(--navy);
+    border-radius:3pt;padding:1.5pt 5pt;min-width:20pt;text-align:center;
+  }
+  .tech .tt{font-size:12.2pt;font-weight:700;color:var(--navy);}
+  .tech .tr{font-size:9.4pt;color:var(--muted);}
+  .tech p{margin:0 0 3pt;}
+  .tech .why{color:#1b2a38;}
+  .tech .cost{font-size:9.8pt;color:var(--muted);}
+  .cover{
+    height:11.69in;
+    width:calc(100% + 1.1in);
+    margin:-0.62in -0.55in -0.72in -0.55in;
+    padding:0.8in 0.7in 0.65in;
+    background:
+      radial-gradient(circle at 82% 18%, rgba(15,124,134,.32), transparent 42%),
+      radial-gradient(circle at 10% 88%, rgba(22,52,79,.9), transparent 55%),
+      #0e2438;
+    color:#fff;
+    display:flex;flex-direction:column;break-after:page;
+  }
+  .cover .eyebrow{font-size:9pt;letter-spacing:2.2pt;text-transform:uppercase;color:#9fd6da;font-weight:700;}
+  .cover h1{color:#fff;font-size:34pt;line-height:1.02;letter-spacing:-.6pt;margin:12pt 0 7pt;}
+  .cover .sub{font-size:16pt;line-height:1.3;color:#d7e7ee;max-width:5.9in;}
+  .cover .rule{width:1.1in;height:3pt;background:#2fb3ba;margin:18pt 0 16pt;}
+  .cover .abstract{font-size:11.5pt;line-height:1.55;color:#c6d8e2;max-width:5.8in;}
+  .cover .chips{display:flex;gap:6pt;flex-wrap:wrap;margin-top:18pt;}
+  .cover .chip{border:1px solid rgba(159,214,218,.45);color:#dff3f4;padding:4pt 9pt;border-radius:12pt;font-size:9pt;background:rgba(255,255,255,.04);}
+  .cover-contents{margin-top:30pt;border-top:1px solid rgba(215,231,238,.2);padding-top:11pt;max-width:5.6in;}
+  .cc-title{font-size:8.5pt;letter-spacing:1.6pt;text-transform:uppercase;color:#9fd6da;font-weight:700;margin-bottom:7pt;}
+  .cc-grid{display:grid;grid-template-columns:1fr 1fr;gap:5pt 18pt;font-size:10pt;color:#c6d8e2;}
+  .cover .spacer{flex:1;}
+  .cover .meta{border-top:1px solid rgba(215,231,238,.25);padding-top:12pt;display:flex;justify-content:space-between;font-size:9pt;color:#9db5c4;}
+  .cover .meta b{color:#e7f4f5;font-weight:600;}
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="eyebrow">Архитектурный отчёт · Версия 3.0</div>
+  <h1>ChargingStationVehicles</h1>
+  <div class="sub">Архитектура приложения для приёма, хранения и агрегации телеметрии зарядных станций</div>
+  <div class="rule"></div>
+  <div class="abstract">
+    Описание приложения, схемы взаимодействия от общего к частному и обоснование выбора
+    каждой технологии с альтернативами.
+  </div>
+  <div class="chips">
+    <span class="chip">HTTP/REST</span>
+    <span class="chip">Kafka</span>
+    <span class="chip">Flink</span>
+    <span class="chip">ClickHouse</span>
+    <span class="chip">Kubernetes</span>
+  </div>
+  <div class="cover-contents">
+    <div class="cc-title">Что внутри</div>
+    <div class="cc-grid">
+      <span>1 · Архитектура приложения</span>
+      <span>2 · Схема: контекст</span>
+      <span>3 · Схема: компоненты</span>
+      <span>4 · Схема: поток и гарантии</span>
+      <span>5 · Схема: агрегация</span>
+      <span>6 · Технологии и аналоги</span>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="meta">
+    <div><b>Дата:</b> 2 декабря 2026</div>
+    <div><b>Статус:</b> концепция</div>
+    <div><b>Формат:</b> архитектура + защита выбора</div>
+  </div>
+</section>
+
+<!-- ================= 1 APP ARCHITECTURE ================= -->
+<section>
+  <h2><span class="num">1</span>Архитектура приложения</h2>
+
+  <p class="lead">
+    Приложение принимает телеметрию зарядных станций, гарантирует сохранность каждого
+    подтверждённого события, считает агрегаты по часам и дням и отдаёт их команде аудита.
+    Горячий путь — приём и запись; аналитика и чтение вынесены отдельно и не мешают приёму.
+  </p>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="v">1 500 rps</div><div class="l">средний поток телеметрии</div></div>
+    <div class="kpi"><div class="v">129,6 млн</div><div class="l">событий в сутки</div></div>
+    <div class="kpi"><div class="v">RPO 0</div><div class="l">для подтверждённых записей</div></div>
+    <div class="kpi"><div class="v">7 дней</div><div class="l">хранение сырых событий</div></div>
+    <div class="kpi"><div class="v">3 года</div><div class="l">хранение агрегатов (допущение)</div></div>
+    <div class="kpi"><div class="v">99,9%</div><div class="l">целевая доступность</div></div>
+  </div>
+
+  <h3>Два независимых пути</h3>
+  <div class="two-col">
+    <div class="box">
+      <div class="bt">Путь записи</div>
+      Станции → HTTP/REST → Ingestion → Kafka. Здесь нельзя терять события и задерживать
+      подтверждение.
+    </div>
+    <div class="box">
+      <div class="bt">Путь чтения</div>
+      Kafka → Flink → ClickHouse → Audit API. Здесь можно пересчитывать, повторять и
+      обслуживать тяжёлые запросы аудита.
+    </div>
+  </div>
+
+  <p style="margin-top:8pt;">
+    Такое разделение (<strong>CQRS</strong>) даёт главное: аудит и аналитика не влияют на приём,
+    а агрегаты можно восстановить из сырого журнала. Kafka хранит поток 7 дней и позволяет
+    переиграть его после сбоя. Всё, что можно пересчитать, не является точкой потери.
+  </p>
+
+  <h3>Что входит и что не входит</h3>
+  <table>
+    <thead><tr><th style="width:50%">Входит в приложение</th><th>Не входит</th></tr></thead>
+    <tbody>
+      <tr><td>Приём и валидация телеметрии</td><td>Управление станциями (старт/стоп зарядки)</td></tr>
+      <tr><td>Durable-буфер и повторная обработка</td><td>Биллинг и начисления</td></tr>
+      <tr><td>Часовые, суточные, недельные и месячные агрегаты</td><td>Оперативные дашборды в реальном времени</td></tr>
+      <tr><td>Read-only доступ аудита и выгрузка CSV</td><td>Ad-hoc SQL для аудита на первом этапе</td></tr>
+      <tr><td>Мониторинг, алерты и сверка</td><td>Мультигородность и персональные данные</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <span class="t">Граница гарантии</span>
+    Сервер гарантирует сохранность записей, которые до него дошли и были подтверждены. Если
+    станция не умеет буферизовать и повторять отправку, потери на участке «станция → сервер»
+    восстановить нельзя. Это требование к прошивке станции.
+  </div>
+</section>
+
+<!-- ================= 2 CONTEXT ================= -->
+<section>
+  <div class="schema">
+  <h2><span class="num">2</span>Схема взаимодействия: контекст</h2>
+
+  <p class="lead">
+    Самый высокий уровень: кто пользуется приложением и какие данные пересекают его границы.
+  </p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 300" role="img" aria-label="Контекстная схема">
+    <defs>
+      <marker id="ca" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#0f7c86"/>
+      </marker>
+    </defs>
+    <rect x="25" y="90" width="230" height="110" rx="9" fill="#e7f3f4" stroke="#0f7c86" stroke-width="1.8"/>
+    <text x="140" y="127" text-anchor="middle" font-family="Segoe UI, Arial" font-size="21" font-weight="700" fill="#0e2438">Зарядные станции</text>
+    <text x="140" y="153" text-anchor="middle" font-family="Segoe UI, Arial" font-size="15" fill="#3f5668">счётчики</text>
+    <text x="140" y="177" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#5d6f7e">телеметрия · 1 500 rps</text>
+
+    <rect x="350" y="60" width="300" height="170" rx="11" fill="#0e2438"/>
+    <text x="500" y="112" text-anchor="middle" font-family="Segoe UI, Arial" font-size="23" font-weight="700" fill="#ffffff">Платформа</text>
+    <text x="500" y="142" text-anchor="middle" font-family="Segoe UI, Arial" font-size="16" fill="#9fd6da">ChargingStationVehicles</text>
+    <text x="500" y="172" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#c6d8e2">приём · хранение · агрегация</text>
+    <text x="500" y="196" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#c6d8e2">доступ аудита</text>
+
+    <rect x="745" y="90" width="230" height="110" rx="9" fill="#f5f8fa" stroke="#7d93a3" stroke-width="1.5"/>
+    <text x="860" y="127" text-anchor="middle" font-family="Segoe UI, Arial" font-size="21" font-weight="700" fill="#0e2438">Команда аудита</text>
+    <text x="860" y="153" text-anchor="middle" font-family="Segoe UI, Arial" font-size="15" fill="#3f5668">аналитики</text>
+    <text x="860" y="177" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#5d6f7e">агрегаты · отчёты · CSV</text>
+
+    <line x1="255" y1="145" x2="350" y2="145" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ca)"/>
+    <text x="302" y="130" text-anchor="middle" font-family="Segoe UI, Arial" font-size="12.5" fill="#0f7c86">HTTP/REST</text>
+
+    <line x1="650" y1="145" x2="745" y2="145" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ca)"/>
+    <text x="697" y="130" text-anchor="middle" font-family="Segoe UI, Arial" font-size="12.5" fill="#0f7c86">REST API</text>
+  </svg>
+  <p class="cap">Рис. 1. Контекст: станции передают телеметрию, аудит читает агрегаты.</p>
+  </div>
+  </div>
+
+  <ul>
+    <li><strong>Станции</strong> — единственный источник данных; передают показания по HTTP.</li>
+    <li><strong>Платформа</strong> — принимает, хранит, агрегирует и отдаёт данные; не управляет станциями.</li>
+    <li><strong>Аудит</strong> — только чтение агрегатов; свежесть данных не критична, важна постоянная доступность.</li>
+  </ul>
+</section>
+
+<!-- ================= 3 COMPONENTS ================= -->
+<section>
+  <div class="schema">
+  <h2><span class="num">3</span>Схема взаимодействия: компоненты</h2>
+
+  <p class="lead">
+    Следующий уровень: какие компоненты образуют платформу и как они связаны.
+  </p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1100 600" role="img" aria-label="Схема компонентов">
+    <defs>
+      <marker id="ba" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#0f7c86"/>
+      </marker>
+      <marker id="bd" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#7d93a3"/>
+      </marker>
+    </defs>
+
+    <rect x="20" y="220" width="150" height="105" rx="9" fill="#e7f3f4" stroke="#0f7c86" stroke-width="1.8"/>
+    <text x="95" y="254" text-anchor="middle" font-family="Segoe UI, Arial" font-size="19" font-weight="700" fill="#0e2438">Станции</text>
+    <text x="95" y="278" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">телеметрия</text>
+    <text x="95" y="299" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">буфер + retry</text>
+
+    <rect x="210" y="220" width="150" height="105" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="285" y="254" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#0e2438">Ingress / LB</text>
+    <text x="285" y="278" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">TLS · лимиты</text>
+    <text x="285" y="299" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">3 реплики</text>
+
+    <rect x="400" y="220" width="175" height="105" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="487" y="252" text-anchor="middle" font-family="Segoe UI, Arial" font-size="19" font-weight="700" fill="#0e2438">Ingestion</text>
+    <text x="487" y="276" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">валидация</text>
+    <text x="487" y="297" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">event_id</text>
+    <text x="487" y="318" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">3 реплики</text>
+
+    <rect x="615" y="195" width="170" height="155" rx="9" fill="#0e2438"/>
+    <text x="700" y="231" text-anchor="middle" font-family="Segoe UI, Arial" font-size="20" font-weight="700" fill="#ffffff">Kafka</text>
+    <text x="700" y="256" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#c6d8e2">durable inbox</text>
+    <text x="700" y="278" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#c6d8e2">RF=3 · acks=all</text>
+    <text x="700" y="300" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#c6d8e2">12 партиций</text>
+    <text x="700" y="324" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#9fd6da">7 дней</text>
+
+    <rect x="825" y="195" width="160" height="155" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="905" y="231" text-anchor="middle" font-family="Segoe UI, Arial" font-size="20" font-weight="700" fill="#0e2438">Flink</text>
+    <text x="905" y="256" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">dedupe</text>
+    <text x="905" y="278" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">event time</text>
+    <text x="905" y="300" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">окна</text>
+    <text x="905" y="324" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">savepoints</text>
+
+    <rect x="825" y="390" width="160" height="125" rx="9" fill="#e7f3f4" stroke="#0f7c86" stroke-width="1.8"/>
+    <text x="905" y="423" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#0e2438">ClickHouse</text>
+    <text x="905" y="447" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">raw 7 дней</text>
+    <text x="905" y="468" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">агрегаты 3 года</text>
+    <text x="905" y="489" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">3 реплики</text>
+
+    <rect x="615" y="405" width="170" height="95" rx="9" fill="#ffffff" stroke="#7d93a3" stroke-width="1.5"/>
+    <text x="700" y="438" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#0e2438">Audit API</text>
+    <text x="700" y="462" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">REST · read-only</text>
+    <text x="700" y="483" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">CSV · paging</text>
+
+    <rect x="400" y="405" width="175" height="95" rx="9" fill="#f5f8fa" stroke="#7d93a3" stroke-width="1.5"/>
+    <text x="487" y="438" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#0e2438">Аудит</text>
+    <text x="487" y="462" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">отчёты · сверки</text>
+    <text x="487" y="483" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">BI / Excel</text>
+
+    <rect x="400" y="55" width="175" height="75" rx="9" fill="#ffffff" stroke="#7d93a3" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <text x="487" y="84" text-anchor="middle" font-family="Segoe UI, Arial" font-size="16" font-weight="700" fill="#0e2438">PostgreSQL</text>
+    <text x="487" y="106" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13" fill="#3f5668">реестр станций</text>
+
+    <rect x="825" y="545" width="160" height="45" rx="9" fill="#ffffff" stroke="#7d93a3" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <text x="905" y="565" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13" font-weight="700" fill="#0e2438">Recompute Job</text>
+    <text x="905" y="582" text-anchor="middle" font-family="Segoe UI, Arial" font-size="11" fill="#3f5668">поздние данные</text>
+
+    <line x1="170" y1="272" x2="210" y2="272" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ba)"/>
+    <line x1="360" y1="272" x2="400" y2="272" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ba)"/>
+    <line x1="575" y1="272" x2="615" y2="272" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ba)"/>
+    <line x1="785" y1="272" x2="825" y2="272" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ba)"/>
+    <line x1="905" y1="350" x2="905" y2="390" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ba)"/>
+    <line x1="825" y1="452" x2="785" y2="452" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ba)"/>
+    <line x1="615" y1="452" x2="575" y2="452" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ba)"/>
+    <line x1="487" y1="220" x2="487" y2="130" stroke="#7d93a3" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#bd)"/>
+    <line x1="905" y1="515" x2="905" y2="545" stroke="#7d93a3" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#bd)"/>
+
+    <text x="497" y="178" font-family="Segoe UI, Arial" font-size="12" fill="#5d6f7e">реестр</text>
+    <text x="918" y="366" font-family="Segoe UI, Arial" font-size="12" fill="#0f7c86">raw + agg</text>
+    <text x="918" y="536" font-family="Segoe UI, Arial" font-size="12" fill="#5d6f7e">пересчёт</text>
+  </svg>
+  <p class="cap">Рис. 2. Сплошные стрелки — поток данных; пунктир — служебные связи. PostgreSQL хранит справочники; мониторинг и бэкапы на схеме опущены.</p>
+  </div>
+  </div>
+
+</section>
+
+<!-- ================= 4 WRITE FLOW ================= -->
+<section>
+  <div class="schema">
+  <h2><span class="num">4</span>Схема взаимодействия: поток записи и гарантии</h2>
+
+  <p class="lead">
+    Детализация горячего пути: что происходит с событием от станции до подтверждения и как
+    исключается потеря.
+  </p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1100 280" role="img" aria-label="Поток записи и гарантии">
+    <defs>
+      <marker id="za" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#0f7c86"/>
+      </marker>
+    </defs>
+    <g font-family="Segoe UI, Arial">
+      <rect x="10" y="75" width="165" height="135" rx="9" fill="#e7f3f4" stroke="#0f7c86" stroke-width="1.6"/>
+      <text x="92" y="106" text-anchor="middle" font-size="17" font-weight="700" fill="#0e2438">1. Станция</text>
+      <text x="92" y="132" text-anchor="middle" font-size="14" fill="#3f5668">буфер</text>
+      <text x="92" y="155" text-anchor="middle" font-size="14" fill="#3f5668">retry + backoff</text>
+      <text x="92" y="178" text-anchor="middle" font-size="14" fill="#3f5668">event_id</text>
+
+      <rect x="193" y="75" width="165" height="135" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+      <text x="275" y="106" text-anchor="middle" font-size="17" font-weight="700" fill="#0e2438">2. Ingestion</text>
+      <text x="275" y="132" text-anchor="middle" font-size="14" fill="#3f5668">валидация</text>
+      <text x="275" y="155" text-anchor="middle" font-size="14" fill="#3f5668">202 после</text>
+      <text x="275" y="178" text-anchor="middle" font-size="14" fill="#3f5668">Kafka ack</text>
+
+      <rect x="376" y="75" width="165" height="135" rx="9" fill="#0e2438"/>
+      <text x="458" y="106" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">3. Kafka</text>
+      <text x="458" y="132" text-anchor="middle" font-size="14" fill="#c6d8e2">RF=3</text>
+      <text x="458" y="155" text-anchor="middle" font-size="14" fill="#c6d8e2">acks=all</text>
+      <text x="458" y="178" text-anchor="middle" font-size="14" fill="#9fd6da">7 дней</text>
+
+      <rect x="559" y="75" width="165" height="135" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+      <text x="641" y="106" text-anchor="middle" font-size="17" font-weight="700" fill="#0e2438">4. Flink</text>
+      <text x="641" y="132" text-anchor="middle" font-size="14" fill="#3f5668">checkpoint</text>
+      <text x="641" y="155" text-anchor="middle" font-size="14" fill="#3f5668">replay</text>
+      <text x="641" y="178" text-anchor="middle" font-size="14" fill="#3f5668">dedupe</text>
+
+      <rect x="742" y="75" width="165" height="135" rx="9" fill="#e7f3f4" stroke="#0f7c86" stroke-width="1.6"/>
+      <text x="824" y="106" text-anchor="middle" font-size="17" font-weight="700" fill="#0e2438">5. ClickHouse</text>
+      <text x="824" y="132" text-anchor="middle" font-size="14" fill="#3f5668">идемпотентная</text>
+      <text x="824" y="155" text-anchor="middle" font-size="14" fill="#3f5668">запись</text>
+      <text x="824" y="178" text-anchor="middle" font-size="14" fill="#3f5668">3 реплики</text>
+
+      <rect x="925" y="75" width="165" height="135" rx="9" fill="#fdf5ea" stroke="#b45309" stroke-width="1.6"/>
+      <text x="1007" y="106" text-anchor="middle" font-size="17" font-weight="700" fill="#0e2438">6. Сверка</text>
+      <text x="1007" y="132" text-anchor="middle" font-size="14" fill="#3f5668">счётчики</text>
+      <text x="1007" y="155" text-anchor="middle" font-size="14" fill="#3f5668">лаг · DLQ</text>
+      <text x="1007" y="178" text-anchor="middle" font-size="14" fill="#3f5668">алерты</text>
+
+      <line x1="175" y1="142" x2="193" y2="142" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#za)"/>
+      <line x1="358" y1="142" x2="376" y2="142" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#za)"/>
+      <line x1="541" y1="142" x2="559" y2="142" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#za)"/>
+      <line x1="724" y1="142" x2="742" y2="142" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#za)"/>
+      <line x1="907" y1="142" x2="925" y2="142" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#za)"/>
+    </g>
+    <text x="550" y="250" text-anchor="middle" font-family="Segoe UI, Arial" font-size="12.5" fill="#5d6f7e">Подтверждённая запись не теряется; неподтверждённая — повторяется станцией и дедуплицируется.</text>
+  </svg>
+  <p class="cap">Рис. 3. Подтверждение выдаётся только после durable-записи; сверка ловит «тихие» потери.</p>
+  </div>
+  </div>
+
+  <ol>
+    <li><strong>Станция</strong> хранит события локально, пока не получит подтверждение; повторяет с backoff; передаёт <code>event_id</code>.</li>
+    <li><strong>Ingestion</strong> валидирует, добавляет <code>ingested_at</code>, пишет в Kafka и отвечает <code>202</code> только после <code>acks=all</code>.</li>
+    <li><strong>Kafka</strong> хранит 7 дней с RF=3 и <code>min.insync=2</code>; при отказе брокера запись продолжается.</li>
+    <li><strong>Flink</strong> фиксирует checkpoint; после сбоя перечитывает поток с последнего offset; дубликаты отсекаются по <code>event_id</code>.</li>
+    <li><strong>ClickHouse</strong> пишет идемпотентно: <code>ReplacingMergeTree</code> схлопывает повторы; пересчёт не удваивает суммы.</li>
+    <li><strong>Сверка</strong> сравнивает принятые, прочитанные и записанные события; расхождение поднимает алерт.</li>
+  </ol>
+
+  <div class="callout">
+    <span class="t">Kafka — это Inbox</span>
+    Классический Inbox в БД на 1 500 rps стал бы лишним синхронным барьером. Kafka выполняет его
+    роль: сначала durable-запись, потом подтверждение. Offset коммитится после записи в ClickHouse.
+  </div>
+
+  <div class="callout warn">
+    <span class="t">Почему не exactly-once</span>
+    Транзакционный EOS добавляет задержку и ресурсы. Дубликаты допустимы, поэтому at-least-once +
+    идемпотентность дешевле и даёт тот же результат. <code>enable.idempotence=true</code> включаем —
+    это дешёвая защита producer, не путать с EOS.
+  </div>
+</section>
+
+<!-- ================= 5 AGGREGATION ================= -->
+<section>
+  <div class="schema">
+  <h2><span class="num">5</span>Схема взаимодействия: агрегация</h2>
+
+  <p class="lead">
+    Детализация аналитического пути: как из сырых событий получаются часовые, суточные и
+    месячные агрегаты.
+  </p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1100 300" role="img" aria-label="Схема агрегации">
+    <defs>
+      <marker id="ga" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#0f7c86"/>
+      </marker>
+      <marker id="gd" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#7d93a3"/>
+      </marker>
+    </defs>
+    <rect x="15" y="75" width="190" height="95" rx="9" fill="#e7f3f4" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="110" y="105" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17" font-weight="700" fill="#0e2438">Сырые события</text>
+    <text x="110" y="130" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">Kafka · 7 дней</text>
+    <text x="110" y="152" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">event_ts</text>
+
+    <rect x="225" y="75" width="195" height="95" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="322" y="105" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17" font-weight="700" fill="#0e2438">Flink · 1 час</text>
+    <text x="322" y="130" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">watermark 5 мин</text>
+    <text x="322" y="152" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">dedupe</text>
+
+    <rect x="440" y="75" width="195" height="95" rx="9" fill="#e7f3f4" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="537" y="105" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17" font-weight="700" fill="#0e2438">agg_hourly</text>
+    <text x="537" y="130" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">TTL 3 года</text>
+    <text x="537" y="152" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">ReplacingMergeTree</text>
+
+    <rect x="655" y="75" width="170" height="95" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="740" y="105" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17" font-weight="700" fill="#0e2438">agg_daily</text>
+    <text x="740" y="130" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">календарный</text>
+    <text x="740" y="152" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">день</text>
+
+    <rect x="845" y="75" width="200" height="95" rx="9" fill="#ffffff" stroke="#0f7c86" stroke-width="1.6"/>
+    <text x="945" y="105" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17" font-weight="700" fill="#0e2438">week / month</text>
+    <text x="945" y="130" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">роллап из daily</text>
+    <text x="945" y="152" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" fill="#3f5668">ISO-неделя</text>
+
+    <line x1="205" y1="122" x2="225" y2="122" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ga)"/>
+    <line x1="420" y1="122" x2="440" y2="122" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ga)"/>
+    <line x1="635" y1="122" x2="655" y2="122" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ga)"/>
+    <line x1="825" y1="122" x2="845" y2="122" stroke="#0f7c86" stroke-width="2.2" marker-end="url(#ga)"/>
+
+    <rect x="440" y="215" width="320" height="45" rx="9" fill="#fdf5ea" stroke="#b45309" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <text x="600" y="242" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14" font-weight="700" fill="#0e2438">Поздние данные / исправления</text>
+    <line x1="537" y1="215" x2="537" y2="170" stroke="#7d93a3" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#gd)"/>
+    <text x="550" y="200" font-family="Segoe UI, Arial" font-size="12" fill="#5d6f7e">ночной пересчёт</text>
+  </svg>
+  <p class="cap">Рис. 4. Часовые окна → суточные → недельные/месячные; поздние данные исправляются пересчётом.</p>
+  </div>
+  </div>
+
+  <ul>
+    <li><strong>Событийное время:</strong> окна считаются по <code>event_ts</code>; watermark 5 минут; опоздавшие до часа — потоком.</li>
+    <li><strong>Окна:</strong> 1 час, календарные сутки, ISO-неделя, месяц; недельные и месячные — роллап из суточных.</li>
+    <li><strong>Поздние данные:</strong> старше часа попадают в сырой слой и учитываются ночным пересчётом.</li>
+    <li><strong>Хранение:</strong> сырые события — 7 дней; агрегаты — 3 года (допущение, меняется TTL).</li>
+  </ul>
+
+  <h3>Ключевые поля события</h3>
+  <p>
+    <code>event_id</code>, <code>station_id</code>, <code>connector_id</code>,
+    <code>event_ts</code>, <code>ingested_at</code>, <code>voltage</code>,
+    <code>current</code>, <code>power_kw</code>, <code>battery_temp_c</code>,
+    <code>energy_kwh</code>, <code>session_id</code>, <code>status</code>,
+    <code>extra</code>.
+  </p>
+  <p class="small muted">
+    Неизвестные поля сохраняются в <code>extra</code>; невалидные сообщения попадают в DLQ,
+    а не теряются.
+  </p>
+</section>
+
+<!-- ================= 6 TECHNOLOGIES ================= -->
+<section>
+  <h2><span class="num">6</span>Технологии и аналоги</h2>
+
+  <p class="lead">
+    Для каждого слоя — выбранная технология, альтернативы, которые рассматривались, и причина,
+    почему в этом контексте выбрана именно она. Перед реализацией подтвердить: глубину буфера и
+    sequence станции, срок хранения агрегатов, наличие <code>event_id</code> в сообщении.
+  </p>
+
+  <div class="tech">
+    <div class="th"><span class="tn">01</span><span class="tt">HTTP/REST</span><span class="tr">приём телеметрии</span></div>
+    <p><strong>Аналоги:</strong> gRPC, MQTT.</p>
+    <p class="why"><strong>Почему выбрана:</strong> счётчики уже умеют HTTP; простые повторы, отладка и балансировка; не нужно менять прошивку и поднимать отдельный брокер.</p>
+    <p class="cost"><strong>Цена:</strong> JSON-оверхед и отсутствие push. При 1 500 rps это приемлемо; gRPC/MQTT остаются опцией на будущее.</p>
+  </div>
+
+  <div class="tech">
+    <div class="th"><span class="tn">02</span><span class="tt">Apache Kafka</span><span class="tr">durable-буфер</span></div>
+    <p><strong>Аналоги:</strong> RabbitMQ, Apache Pulsar, Redpanda.</p>
+    <p class="why"><strong>Почему выбрана:</strong> это журнал, а не очередь: хранит 7 дней, позволяет переиграть поток, пересчитать агрегаты и восстановиться после сбоя; партиции и зрелая экосистема.</p>
+    <p class="cost"><strong>Цена:</strong> эксплуатация кластера. Redpanda — разумная альтернатива, если приоритет — простота эксплуатации.</p>
+  </div>
+
+  <div class="tech">
+    <div class="th"><span class="tn">03</span><span class="tt">Apache Flink</span><span class="tr">потоковая обработка</span></div>
+    <p><strong>Аналоги:</strong> Kafka Streams, Spark Structured Streaming.</p>
+    <p class="why"><strong>Почему выбран:</strong> событийное время, watermarks, savepoints и корректная обработка поздних данных; можно переиграть поток после изменения логики.</p>
+    <p class="cost"><strong>Цена:</strong> отдельный кластер. MVP может работать без Flink: Kotlin-потребитель + SQL-роллапы в ClickHouse.</p>
+  </div>
+
+  <div class="tech">
+    <div class="th"><span class="tn">04</span><span class="tt">ClickHouse</span><span class="tr">аналитическое хранилище</span></div>
+    <p><strong>Аналоги:</strong> PostgreSQL/TimescaleDB, Apache Druid, Elasticsearch.</p>
+    <p class="why"><strong>Почему выбран:</strong> 130 млн строк в сутки и многолетние агрегаты — его профиль: колоночное сжатие, быстрые сканы, SQL, TTL и <code>ReplacingMergeTree</code> для идемпотентности.</p>
+    <p class="cost"><strong>Цена:</strong> отдельная эксплуатационная экспертиза; это не OLTP-база. PostgreSQL остаётся для справочников.</p>
+  </div>
+
+  <div class="tech">
+    <div class="th"><span class="tn">05</span><span class="tt">At-least-once + идемпотентность</span><span class="tr">модель доставки</span></div>
+    <p><strong>Аналоги:</strong> exactly-once (EOS).</p>
+    <p class="why"><strong>Почему выбрана:</strong> EOS требует транзакций и координации, увеличивает задержку и ресурсы. Дубликаты допустимы; <code>event_id</code> и идемпотентная запись дают тот же результат для аудита.</p>
+    <p class="cost"><strong>Цена:</strong> нужен ключ дедупликации и <code>ReplacingMergeTree</code>. <code>enable.idempotence=true</code> включаем — это дешёвая защита producer, не EOS.</p>
+  </div>
+
+  <div class="tech">
+    <div class="th"><span class="tn">06</span><span class="tt">REST + CSV</span><span class="tr">доступ аудита</span></div>
+    <p><strong>Аналоги:</strong> GraphQL, SQL/BI.</p>
+    <p class="why"><strong>Почему выбран:</strong> аудиту нужны повторяемые отчёты и выгрузки; REST проще кэшировать, ограничивать и отдавать в BI. GraphQL не даёт выигрыша на агрегатах и усложняет pushdown в ClickHouse.</p>
+    <p class="cost"><strong>Цена:</strong> меньше ad-hoc гибкости. SQL/BI можно добавить позже поверх тех же агрегатов.</p>
+  </div>
+
+  <div class="tech">
+    <div class="th"><span class="tn">07</span><span class="tt">Kubernetes + операторы</span><span class="tr">развёртывание</span></div>
+    <p><strong>Аналоги:</strong> виртуальные машины, managed-сервисы.</p>
+    <p class="why"><strong>Почему выбран:</strong> HPA, самовосстановление, единый способ доставки и изоляция компонентов; Strimzi и Altinity Operator управляют Kafka и ClickHouse.</p>
+    <p class="cost"><strong>Цена:</strong> дисциплина GitOps и эксплуатации. Managed-сервисы снижают операционную нагрузку, но дороже и создают зависимость от провайдера.</p>
+  </div>
+
+  <div class="tech">
+    <div class="th"><span class="tn">08</span><span class="tt">Multi-AZ</span><span class="tr">отказоустойчивость</span></div>
+    <p><strong>Аналоги:</strong> одна зона доступности; cross-region DR.</p>
+    <p class="why"><strong>Почему выбрана:</strong> отказ зоны доступности не приводит к потере данных и остановке приёма; реплики Kafka и ClickHouse переживают потерю узла.</p>
+    <p class="cost"><strong>Цена:</strong> резерв ёмкости в нескольких зонах. Cross-region DR удваивает инфраструктуру и вынесен в опцию.</p>
+  </div>
+
+</section>
+
+</body>
+</html>

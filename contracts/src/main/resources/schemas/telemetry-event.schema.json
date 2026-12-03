@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://charging.example/schemas/telemetry-event.schema.json",
+  "title": "TelemetryEvent",
+  "description": "Одно измерение телеметрии зарядной станции",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "station_id", "connector_id", "event_ts", "schema_version"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID события, ключ идемпотентности"
+    },
+    "station_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "connector_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "event_ts": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Время измерения на станции, ISO-8601 UTC"
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ingested_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Время приёма на ingress"
+    },
+    "payload_hash": {
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 исходного payload"
+    },
+    "metrics": {
+      "$ref": "#/$defs/metrics"
+    },
+    "extra": {
+      "type": "object",
+      "description": "Расширяемые поля станции",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "voltage_v": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "current_a": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "power_kw": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "temperature_c": {
+          "type": ["number", "null"],
+          "minimum": -60,
+          "maximum": 200
+        },
+        "energy_kwh": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "state": {
+          "type": ["string", "null"],
+          "enum": ["AVAILABLE", "OCCUPIED", "CHARGING", "FAULTED", "OFFLINE", "UNKNOWN", null]
+        },
+        "session_id": {
+          "type": ["string", "null"],
+          "maxLength": 128
+        },
+        "fast_charge_count": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "error_code": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        }
+      }
+    }
+  }
+}

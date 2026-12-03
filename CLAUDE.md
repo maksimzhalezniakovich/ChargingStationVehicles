@@ -1,0 +1,103 @@
+# CLAUDE.md
+
+Инструкции для Claude Code при работе с репозиторием ChargingStationVehicles.
+
+## Что это за проект
+
+Платформа телеметрии зарядных станций: приём событий, durable-буфер, потоковая
+агрегация и read-only доступ для аудита.
+
+```text
+Станции → HTTP/REST → Ingress + Ingestion → Kafka → Kafka Streams → ClickHouse → Audit API / BI
+```
+
+Нагрузка: 1500 rps в среднем, ~129,6 млн событий в сутки, сообщение ~500 байт.
+Свежесть агрегатов для аудита не критична. Подтверждённые события терять нельзя.
+
+## Стек
+
+- Kotlin 2.4.21, JVM 21, Spring Boot 4.2.0, Gradle 9.8 (wrapper).
+- Jackson 3 (`tools.jackson.*`), JSON Schema draft 2020-12 (networknt 3.x).
+- Apache Kafka 4.x, Kafka Streams, ClickHouse, PostgreSQL.
+- Тесты: JUnit 6, Kotlin Test; для интеграционных — Testcontainers.
+- Линт: ktlint через Gradle-плагин.
+
+Версии зависимостей — только в `gradle/libs.versions.toml`. Не хардкодьте версии
+в модульных build-файлах без необходимости.
+
+## Структура модулей
+
+| Модуль | Ответственность | Порт |
+|---|---|---|
+| `contracts` | Модель `TelemetryEvent`, JSON Schema, `TelemetryContract`, `TelemetryJson` | — |
+| `station-publisher` | Генерация телеметрии, буфер и retry при отправке | 8081 |
+| `ingress-service` | Валидация, API-ключи, реестр, Kafka producer | 8082 |
+| `streams-aggregator` | Дедупликация по `event_id`, окна, роллапы | 8083 |
+| `audit-api` | Read-only REST/CSV поверх ClickHouse | 8084 |
+
+Правила зависимостей:
+
+- `contracts` не зависит от сервисов.
+- Сервисы не импортируют код друг друга.
+- Общие модели и схемы — только в `contracts`.
+
+## Архитектурные инварианты
+
+1. **At-least-once + идемпотентность.** Exactly-once не используется. `event_id`
+   генерируется станцией один раз и повторяется при retry.
+2. **`202` только после `acks=all`.** Ingress не подтверждает событие, пока Kafka
+   не подтвердила запись.
+3. **Kafka — durable inbox.** Сырые события хранятся 7 дней; ключ партиции — `station_id`.
+   Production: RF=3, `min.insync.replicas=2`.
+4. **Агрегация — Kafka Streams, не Flink.** Flink в проекте не используется.
+5. **PostgreSQL — control plane.** Реестр станций и ключей не участвует в горячем пути;
+   ingress читает его через кэш.
+6. **ClickHouse — read side.** `raw_events` — 7 дней, агрегаты — 3 года,
+   идемпотентная запись через `ReplacingMergeTree(version)`.
+7. **CQRS.** Audit API только читает. Запись через Audit API невозможна.
+8. **NGINX Ingress** завершает TLS. mTLS и клиентские сертификаты не используются.
+
+`docs/adr/` — источник истины по решениям. Если решение меняется, добавьте новый ADR,
+а старый пометьте как `Superseded`.
+
+Известное расхождение: `docs/architecture/report.html` (v3.0) ещё упоминает Flink.
+Актуальное решение — Kafka Streams (ADR-0004). Отчёт обновляется отдельно по запросу.
+
+## Команды
+
+```bash
+./gradlew build                 # сборка + тесты + ktlintCheck
+./gradlew test                  # только тесты
+./gradlew ktlintCheck           # линт
+./gradlew ktlintFormat          # автоформат
+
+docker compose up -d            # Kafka, PostgreSQL, ClickHouse, Kafka UI
+docker compose down -v          # остановить и удалить данные
+
+./gradlew :ingress-service:bootRun
+./gradlew :streams-aggregator:bootRun
+```
+
+Проверка сервиса: `GET http://localhost:<port>/actuator/health`.
+
+## Соглашения
+
+- Код и идентификаторы — на английском; документация и комментарии — на русском.
+- JSON в проводе — `snake_case`; Kotlin-поля — `camelCase`. Преобразование задаёт
+  `TelemetryJson.mapper`, не дублируйте его настройки в сервисах.
+- Новые поля события: сначала схема и модель в `contracts`, затем потребители.
+- Секреты и пароли — только через переменные окружения; `.env` не коммитится.
+- Не коммитьте и не пушьте изменения без явной просьбы пользователя.
+
+## Тестирование
+
+- Контракт: `contracts/src/test/.../TelemetryContractTest.kt`.
+- Kafka Streams: `TopologyTestDriver`, без реального кластера.
+- Интеграционные тесты с Kafka/PostgreSQL/ClickHouse: Testcontainers.
+- Нагрузочные проверки — отдельная отложенная задача.
+
+## Документация
+
+- `docs/adr/README.md` — индекс ADR.
+- `docs/architecture/report.html` — отчёт для защиты архитектуры.
+- `docs/examples/telemetry-event.json` — эталонное событие.

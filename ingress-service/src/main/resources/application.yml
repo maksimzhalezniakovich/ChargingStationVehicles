@@ -1,0 +1,31 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: ingress-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/charging}
+    username: ${DB_USER:charging}
+    password: ${DB_PASSWORD:charging}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      compression-type: zstd
+      properties:
+        enable.idempotence: true
+        linger.ms: 20
+        batch.size: 65536
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

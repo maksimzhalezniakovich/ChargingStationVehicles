@@ -8,25 +8,72 @@
 Станции → HTTP/REST → Ingress + Ingestion → Kafka (durable inbox) → Kafka Streams → ClickHouse → Audit API / BI
 ```
 
-- Средний поток: **1 500 rps**, около **129,6 млн событий в сутки**.
+- Средний поток: **1500 rps**, около **129,6 млн событий в сутки**.
 - Гарантия: at-least-once + идемпотентность по `event_id`; `202` только после `acks=all`.
-- Kafka: RF=3, `min.insync=2`, 7 дней хранения сырых событий.
-- ClickHouse: сырые события 7 дней, агрегаты 3 года (допущение).
+- Kafka: RF=3, `min.insync.replicas=2`, 7 дней хранения сырых событий (production).
+- ClickHouse: сырые события 7 дней, агрегаты 3 года.
 - PostgreSQL: реестр станций, коннекторов, операторов и API-ключей.
 - CQRS: путь записи отделён от read-only Audit API и BI.
 - Агрегация: **Kafka Streams** (Flink не используется).
 
-## Стек
+Подробности и обоснование выбора технологий — в [ADR](docs/adr/README.md).
 
-- Kotlin 2.x, JVM 21, Spring Boot.
-- Apache Kafka и Kafka Streams.
-- ClickHouse.
-- PostgreSQL.
-- Docker Compose для локального стенда.
+## Модули
+
+| Модуль | Назначение | Порт |
+|---|---|---|
+| `contracts` | Модель события, JSON Schema, валидатор | — |
+| `station-publisher` | Эмулятор парка станций и надёжная отправка | 8081 |
+| `ingress-service` | Приём, валидация, Kafka producer, реестр | 8082 |
+| `streams-aggregator` | Kafka Streams: дедупликация и роллапы | 8083 |
+| `audit-api` | Read-only API и BI | 8084 |
+
+## Быстрый старт
+
+Требования: JDK 21 и Docker Compose.
+
+```bash
+# 1. Локальная инфраструктура: Kafka, PostgreSQL, ClickHouse, Kafka UI
+docker compose up -d
+
+# 2. Сборка и тесты
+./gradlew build
+
+# 3. Запуск сервисов (каждый в своём терминале)
+./gradlew :station-publisher:bootRun
+./gradlew :ingress-service:bootRun
+./gradlew :streams-aggregator:bootRun
+./gradlew :audit-api:bootRun
+```
+
+Проверка: `http://localhost:8081/actuator/health` и остальные порты из таблицы.
+
+### Локальные адреса
+
+| Компонент | Адрес |
+|---|---|
+| Kafka (с хоста) | `localhost:9092` |
+| Kafka UI | http://localhost:8090 |
+| PostgreSQL | `localhost:5432`, БД `charging`, пользователь `charging` |
+| ClickHouse HTTP | http://localhost:8123 |
+| ClickHouse native | `localhost:9000` |
+
+Пароли и переменные для запуска сервисов вне Compose — в [.env.example](.env.example).
+
+## Контракт события
+
+Модель: `contracts/src/main/kotlin/com/charging/telemetry/contracts/model/TelemetryEvent.kt`.
+
+Схема: `contracts/src/main/resources/schemas/telemetry-event.schema.json` (JSON Schema draft 2020-12).
+
+Пример: [docs/examples/telemetry-event.json](docs/examples/telemetry-event.json).
+
+Обязательные поля: `event_id`, `station_id`, `connector_id`, `event_ts`, `schema_version`.
+Остальные метрики опциональны; расширения — в объекте `extra`.
 
 ## План реализации
 
-Семь общих задач по порядку схемы взаимодействия:
+Семь задач по порядку схемы взаимодействия:
 
 | № | Задача |
 |---|---|
@@ -38,11 +85,10 @@
 | 6 | [#28 — ClickHouse: raw и агрегаты](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/28) |
 | 7 | [#29 — Audit API: read-only endpoint и BI](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/29) |
 
-Деплой и Kubernetes пока отложены: задача #30 закрыта как `deferred`. Старые детализированные задачи #1–#22 закрыты как `superseded`.
+Деплой и Kubernetes отложены: задача #30 закрыта как `deferred`.
 
-## С чего начать
+## Документация
 
-1. #23 — каркас модулей, контракты и Docker Compose.
-2. #24 — publisher для нагрузки.
-3. #25 — ingestion и реестр.
-4. #26–#28 — Kafka, Kafka Streams, ClickHouse.
+- [ADR — архитектурные решения](docs/adr/README.md)
+- [Архитектурный отчёт](docs/architecture/report.html)
+- [Пример события](docs/examples/telemetry-event.json)
