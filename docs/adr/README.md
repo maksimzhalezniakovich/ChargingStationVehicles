@@ -14,6 +14,7 @@ ADR фиксируют архитектурные решения проекта 
 | [0008](0008-audit-api-and-bi.md) | Read-only Audit API и BI | Accepted |
 | [0009](0009-kubernetes-ingress.md) | Kubernetes и NGINX Ingress как целевая платформа | Accepted, внедрение отложено |
 | [0010](0010-monorepo-modules.md) | Монорепозиторий и модульная структура Gradle | Accepted |
+| [0011](0011-publisher-outbox-retries.md) | Publisher: in-memory outbox, retries и DLQ | Accepted |
 
 ## Статусы
 

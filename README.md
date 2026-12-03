@@ -71,6 +71,46 @@ docker compose up -d
 Обязательные поля: `event_id`, `station_id`, `connector_id`, `event_ts`, `schema_version`.
 Остальные метрики опциональны; расширения — в объекте `extra`.
 
+## Сервис подстанций
+
+`station-publisher` — эмулятор парка станций. По умолчанию: **1500 станций × 1 коннектор**,
+одно событие в секунду на станцию, итого **1500 rps**. Отправляет `POST /v1/telemetry`
+с заголовком `X-API-Key`.
+
+| Параметр | По умолчанию | Назначение |
+|---|---|---|
+| `publisher.target-rate` | `1500` | Целевой поток событий в секунду |
+| `publisher.station-count` | `1500` | Число моделируемых станций |
+| `publisher.connectors-per-station` | `1` | Коннекторов на станцию |
+| `publisher.profile` | `constant` | `constant` или `day` (суточный профиль) |
+| `publisher.buffer-capacity` | `200000` | Предел in-memory буфера |
+| `publisher.sender-threads` | `32` | Виртуальные потоки отправки |
+| `publisher.api-key` | `dev-station-key` | API-ключ для заголовка `X-API-Key` |
+| `publisher.dlq-path` | `data/publisher-dlq.jsonl` | Файл для постоянных ошибок |
+| `publisher.retry.*` | `200ms…30s`, jitter `0.2` | Exponential backoff |
+
+Поведение:
+
+- при недоступности ingress события накапливаются в **in-memory** буфере и досылаются
+  после восстановления; backpressure замедляет генератор, а не теряет события;
+- `429`, `503`, `5xx`, таймауты и сетевые ошибки повторяются с backoff; `Retry-After`
+  учитывается;
+- `400`, `401/403`, `413`, `415` и другие постоянные `4xx` пишутся в DLQ-файл и не повторяются;
+- `409` считается успехом (событие уже принято);
+- при перезапуске publisher'а in-memory буфер очищается — это осознанное решение
+  (см. [ADR-0011](docs/adr/0011-publisher-outbox-retries.md)).
+
+Метрики: `publisher.events.generated`, `publisher.events.sent`, `publisher.events.retried`,
+`publisher.events.dlq`, `publisher.buffer.pending`, `publisher.send.duration`.
+
+Нагрузочная проверка против встроенного mock-ingress:
+
+```bash
+PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLoadTest*"
+```
+
+В обычном CI нагрузочный тест пропускается.
+
 ## План реализации
 
 Семь задач по порядку схемы взаимодействия:

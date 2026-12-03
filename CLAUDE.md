@@ -56,6 +56,11 @@
    идемпотентная запись через `ReplacingMergeTree(version)`.
 7. **CQRS.** Audit API только читает. Запись через Audit API невозможна.
 8. **NGINX Ingress** завершает TLS. mTLS и клиентские сертификаты не используются.
+9. **Publisher — эмулятор, не production-станция.** Парк по умолчанию 1500 × 1,
+   целевой поток 1500 rps. Локальный буфер **in-memory**: переживает недоступность
+   ingress, но не перезапуск publisher'а. Постоянные `4xx` пишутся в DLQ-файл
+   (`data/publisher-dlq.jsonl`) и не повторяются; `409` считается успехом.
+   API-ключ передаётся в `X-API-Key` (по умолчанию `dev-station-key`).
 
 `docs/adr/` — источник истины по решениям. Если решение меняется, добавьте новый ADR,
 а старый пометьте как `Superseded`.
@@ -76,6 +81,9 @@ docker compose down -v          # остановить и удалить дан�
 
 ./gradlew :ingress-service:bootRun
 ./gradlew :streams-aggregator:bootRun
+
+# Нагрузочная проверка publisher'а против mock-ingress (не входит в обычный CI)
+PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLoadTest*"
 ```
 
 Проверка сервиса: `GET http://localhost:<port>/actuator/health`.
