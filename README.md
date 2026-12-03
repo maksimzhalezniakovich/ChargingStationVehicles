@@ -131,7 +131,8 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 
 Основная ветка разработки — `develop`. Каждая задача ведётся в отдельной ветке
 `task/<номер>-<слаг>` от `develop`; после ревью и зелёного CI она сливается в `develop`
-только merge commit. `main` — ветка релизов, обновляется из `develop` отдельным PR.
+только merge commit. Заголовок PR задачи начинается с номера из плана: `[3] feat(...)`.
+`main` — ветка релизов, обновляется из `develop` отдельным PR.
 Прямые коммиты в `develop` и `main` запрещены.
 Подробно: [docs/development/git-workflow.md](docs/development/git-workflow.md).
 

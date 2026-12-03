@@ -25,6 +25,8 @@ feature/task branch ──PR──> develop ──release PR──> main
 4. **История сохраняется.** Слияние — только merge commit. Squash и rebase при слиянии
    отключены в настройках репозитория.
 5. **`main` — только релизы.** Задачи напрямую в `main` не сливаются.
+6. **PR задачи начинается с номера.** Заголовок: `[3] feat(ingress): ...`.
+   Номер — порядковый номер задачи в плане 1–7. Для `chore`/`fix` — `[chore]`/`[fix]`.
 
 ## Именование веток
 
@@ -47,6 +49,25 @@ feature/task branch ──PR──> develop ──release PR──> main
 | 5 | Kafka Streams | `task/5-kafka-streams` |
 | 6 | ClickHouse | `task/6-clickhouse` |
 | 7 | Audit API | `task/7-audit-api` |
+
+## Именование PR
+
+Формат заголовка:
+
+```text
+[<номер-задачи>] <type>(<scope>): <краткое описание>
+```
+
+Примеры:
+
+```text
+[3] feat(ingress): validate telemetry and persist it to Kafka
+[5] feat(streams): aggregate hourly telemetry
+[chore] docs: update git workflow
+[fix] fix(ingress): handle Kafka timeout
+```
+
+Номер в PR совпадает с номером задачи в плане и номером в ветке `task/<номер>-<слаг>`.
 
 ## Начало задачи
 
@@ -109,7 +130,7 @@ git push -u origin task/3-ingress-registry
 
    ```bash
    gh pr create --base develop --head task/3-ingress-registry \
-     --title "feat: ingress and registry" \
+     --title "[3] feat: ingress and registry" \
      --body "Closes #25"
    ```
 
