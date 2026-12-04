@@ -17,6 +17,14 @@ class IngressConfiguration {
             .name(properties.topics.raw)
             .partitions(properties.topics.rawPartitions)
             .replicas(properties.topics.replicationFactor)
+            .config(
+                "retention.ms",
+                properties.topics.rawRetention
+                    .toMillis()
+                    .toString(),
+            ).config("min.insync.replicas", properties.topics.minInSyncReplicas.toString())
+            .config("compression.type", properties.topics.compressionType)
+            .config("cleanup.policy", "delete")
             .build()
 
     @Bean
@@ -25,5 +33,13 @@ class IngressConfiguration {
             .name(properties.topics.dlq)
             .partitions(properties.topics.dlqPartitions)
             .replicas(properties.topics.replicationFactor)
+            .config(
+                "retention.ms",
+                properties.topics.dlqRetention
+                    .toMillis()
+                    .toString(),
+            ).config("min.insync.replicas", properties.topics.minInSyncReplicas.toString())
+            .config("compression.type", properties.topics.compressionType)
+            .config("cleanup.policy", "delete")
             .build()
 }

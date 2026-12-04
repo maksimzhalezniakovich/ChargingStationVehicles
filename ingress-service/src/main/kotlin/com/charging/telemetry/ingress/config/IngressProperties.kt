@@ -21,6 +21,8 @@ data class IngressProperties(
     val rateLimit: RateLimit = RateLimit(),
     @field:Valid
     val cache: CacheSettings = CacheSettings(),
+    @field:Valid
+    val monitoring: Monitoring = Monitoring(),
 ) {
     data class Topics(
         @field:NotBlank
@@ -33,6 +35,18 @@ data class IngressProperties(
         val dlqPartitions: Int = 3,
         @field:Min(1)
         val replicationFactor: Int = 1,
+        @field:Min(1)
+        val minInSyncReplicas: Int = 1,
+        val rawRetention: Duration = Duration.ofDays(7),
+        val dlqRetention: Duration = Duration.ofDays(14),
+        @field:NotBlank
+        val compressionType: String = "zstd",
+    )
+
+    data class Monitoring(
+        val interval: Duration = Duration.ofSeconds(30),
+        @field:NotBlank
+        val consumerGroup: String = "streams-aggregator",
     )
 
     data class RateLimit(
