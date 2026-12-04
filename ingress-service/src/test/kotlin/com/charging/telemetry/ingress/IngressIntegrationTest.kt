@@ -2,10 +2,15 @@ package com.charging.telemetry.ingress
 
 import com.charging.telemetry.contracts.TelemetryJson
 import com.charging.telemetry.contracts.model.TelemetryEvent
+import io.micrometer.core.instrument.MeterRegistry
+import org.apache.kafka.clients.admin.AdminClient
+import org.apache.kafka.clients.admin.AdminClientConfig
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.consumer.KafkaConsumer
+import org.apache.kafka.common.config.ConfigResource
 import org.apache.kafka.common.serialization.StringDeserializer
+import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -25,6 +30,7 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -34,6 +40,7 @@ import kotlin.test.assertTrue
     properties = [
         "ingress.rate-limit.requests-per-second=1",
         "ingress.rate-limit.burst=2",
+        "ingress.monitoring.interval=1s",
     ],
 )
 @Testcontainers
@@ -44,6 +51,9 @@ class IngressIntegrationTest {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
 
+    @Autowired
+    private lateinit var meterRegistry: MeterRegistry
+
     private val httpClient = HttpClient.newHttpClient()
 
     @Test
@@ -53,6 +63,79 @@ class IngressIntegrationTest {
 
         assertTrue(stations != null && stations >= 1500)
         assertTrue(keys != null && keys >= 1)
+    }
+
+    @Test
+    fun `kafka topics have expected retention, replication and partition count`() {
+        AdminClient
+            .create(mapOf(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG to kafka.bootstrapServers))
+            .use { admin ->
+                val descriptions =
+                    admin
+                        .describeTopics(listOf("telemetry.raw", "telemetry.dlq"))
+                        .allTopicNames()
+                        .get(10, TimeUnit.SECONDS)
+                val raw = descriptions.getValue("telemetry.raw")
+                val dlq = descriptions.getValue("telemetry.dlq")
+
+                assertEquals(12, raw.partitions().size)
+                assertEquals(3, dlq.partitions().size)
+                assertEquals(
+                    1,
+                    raw
+                        .partitions()
+                        .first()
+                        .replicas()
+                        .size,
+                )
+
+                val rawResource = ConfigResource(ConfigResource.Type.TOPIC, "telemetry.raw")
+                val dlqResource = ConfigResource(ConfigResource.Type.TOPIC, "telemetry.dlq")
+                val configs =
+                    admin
+                        .describeConfigs(listOf(rawResource, dlqResource))
+                        .all()
+                        .get(10, TimeUnit.SECONDS)
+
+                val rawConfig = configs.getValue(rawResource)
+                assertEquals("604800000", rawConfig.get("retention.ms").value())
+                assertEquals("1", rawConfig.get("min.insync.replicas").value())
+                assertEquals("zstd", rawConfig.get("compression.type").value())
+
+                val dlqConfig = configs.getValue(dlqResource)
+                assertEquals("1209600000", dlqConfig.get("retention.ms").value())
+                assertEquals("1", dlqConfig.get("min.insync.replicas").value())
+            }
+    }
+
+    @Test
+    fun `kafka topic metrics are exposed`() {
+        await().atMost(Duration.ofSeconds(15)).untilAsserted {
+            assertEquals(
+                12.0,
+                meterRegistry
+                    .get("kafka.topic.partitions")
+                    .tag("topic", "telemetry.raw")
+                    .gauge()
+                    .value(),
+            )
+            assertEquals(
+                1.0,
+                meterRegistry
+                    .get("kafka.topic.replication_factor")
+                    .tag("topic", "telemetry.raw")
+                    .gauge()
+                    .value(),
+            )
+            assertEquals(
+                0.0,
+                meterRegistry
+                    .get("kafka.topic.under_replicated_partitions")
+                    .tag("topic", "telemetry.raw")
+                    .gauge()
+                    .value(),
+            )
+        }
     }
 
     @Test

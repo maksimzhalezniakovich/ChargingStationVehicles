@@ -47,8 +47,12 @@
    генерируется станцией один раз и повторяется при retry.
 2. **`202` только после `acks=all`.** Ingress не подтверждает событие, пока Kafka
    не подтвердила запись.
-3. **Kafka — durable inbox.** Сырые события хранятся 7 дней; ключ партиции — `station_id`.
-   Production: RF=3, `min.insync.replicas=2`.
+3. **Kafka — durable inbox.** `telemetry.raw`: 12 партиций, ключ `station_id`,
+   retention 7 дней, zstd. `telemetry.dlq`: 3 партиции, retention 14 дней.
+   Production: RF=3, `min.insync.replicas=2`; локально RF=1/min ISR=1.
+   Для проверки RF=3 есть `docker-compose.kafka-ha.yml` (3 брокера).
+   Ingress публикует метрики `kafka.topic.*` и `kafka.consumer.lag` через
+   `KafkaTopicMonitor`; internal topics Streams появятся в задаче #5.
 4. **Агрегация — Kafka Streams, не Flink.** Flink в проекте не используется.
 5. **PostgreSQL — control plane.** Реестр станций и ключей не участвует в горячем пути;
    ingress читает его через кэш.
@@ -85,6 +89,7 @@
 
 docker compose up -d            # Kafka, PostgreSQL, ClickHouse, Kafka UI
 docker compose down -v          # остановить и удалить данные
+docker compose -f docker-compose.kafka-ha.yml up -d  # 3-брокерный Kafka для RF=3
 
 ./gradlew :ingress-service:bootRun
 ./gradlew :ingress-service:test      # Testcontainers: Kafka + PostgreSQL
@@ -137,6 +142,7 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 
 ## Документация
 
+- `docs/operations/kafka.md` — топики, retention, HA-стенд и метрики Kafka.
 - `docs/development/git-workflow.md` — процесс веток, коммитов и merge.
 - `docs/adr/README.md` — индекс ADR.
 - `docs/architecture/report.html` — отчёт для защиты архитектуры.
