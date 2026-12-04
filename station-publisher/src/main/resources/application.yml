@@ -13,7 +13,7 @@ publisher:
   connectors-per-station: ${PUBLISHER_CONNECTORS_PER_STATION:1}
   tick-interval: ${PUBLISHER_TICK_INTERVAL:1s}
   buffer-capacity: ${PUBLISHER_BUFFER_CAPACITY:200000}
-  sender-threads: ${PUBLISHER_SENDER_THREADS:32}
+  sender-threads: ${PUBLISHER_SENDER_THREADS:200}
   api-key: ${PUBLISHER_API_KEY:dev-station-key}
   profile: ${PUBLISHER_PROFILE:constant}
   fast-connector-ratio: ${PUBLISHER_FAST_CONNECTOR_RATIO:0.3}
