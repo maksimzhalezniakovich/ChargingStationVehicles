@@ -35,13 +35,12 @@ class DlqPublisher(
         try {
             kafkaTemplate
                 .send(properties.topics.dlq, stationId ?: "unknown", TelemetryJson.toJson(envelope))
-                .whenComplete { _, error ->
-                    if (error != null) {
-                        metrics.dlqFailed.increment()
-                        log.warn("Не удалось отправить невалидное событие в DLQ", error)
-                    } else {
-                        metrics.dlqPublished.increment()
-                    }
+                .thenAccept {
+                    metrics.dlqPublished.increment()
+                }.exceptionally { error ->
+                    metrics.dlqFailed.increment()
+                    log.warn("Не удалось отправить невалидное событие в DLQ", error)
+                    null
                 }
         } catch (e: Exception) {
             metrics.dlqFailed.increment()
