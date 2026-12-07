@@ -148,6 +148,50 @@ curl -i -X POST http://localhost:8082/v1/telemetry \
 Кэш реестра — Caffeine, TTL 60 секунд; PostgreSQL не участвует в горячем пути события.
 Rate limit — 10 rps на станцию (настраивается).
 
+## Kafka
+
+Kafka — durable inbox между ingress и агрегацией.
+
+| Топик | Партиции | RF (prod) | min ISR | Retention |
+|---|---|---|---|---|
+| `telemetry.raw` | 12 | 3 | 2 | 7 дней |
+| `telemetry.dlq` | 3 | 3 | 2 | 14 дней |
+
+Локальный single-broker стенд использует RF=1/min ISR=1. Топики создаются
+идемпотентным скриптом `docker/kafka/create-topics.sh` через сервис `kafka-init`.
+
+Для проверки RF=3 и under-replicated partitions есть отдельный 3-брокерный стенд:
+
+```bash
+docker compose down
+docker compose up -d postgres
+docker compose -f docker-compose.kafka-ha.yml up -d
+```
+
+Ingress против HA:
+
+```bash
+KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
+INGRESS_TOPIC_REPLICATION_FACTOR=3 \
+INGRESS_MIN_INSYNC_REPLICAS=2 \
+./gradlew :ingress-service:bootRun
+```
+
+Метрики:
+
+```bash
+curl.exe http://localhost:8082/actuator/prometheus | Select-String "kafka_"
+```
+
+- `kafka.topic.partitions`
+- `kafka.topic.replication_factor`
+- `kafka.topic.under_replicated_partitions`
+- `kafka.topic.offline_partitions`
+- `kafka.topic.log_end_offset`
+- `kafka.consumer.lag`
+
+Подробно: [docs/operations/kafka.md](docs/operations/kafka.md).
+
 ## Логи потока
 
 Раз в 5 секунд publisher и ingress пишут фактический throughput в лог:

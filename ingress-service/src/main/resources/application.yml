@@ -40,6 +40,10 @@ ingress:
     raw-partitions: ${INGRESS_RAW_PARTITIONS:12}
     dlq-partitions: ${INGRESS_DLQ_PARTITIONS:3}
     replication-factor: ${INGRESS_TOPIC_REPLICATION_FACTOR:1}
+    min-insync-replicas: ${INGRESS_MIN_INSYNC_REPLICAS:1}
+    raw-retention: ${INGRESS_RAW_RETENTION:7d}
+    dlq-retention: ${INGRESS_DLQ_RETENTION:14d}
+    compression-type: ${INGRESS_TOPIC_COMPRESSION:zstd}
   rate-limit:
     requests-per-second: ${INGRESS_RATE_LIMIT_RPS:10}
     burst: ${INGRESS_RATE_LIMIT_BURST:10}
@@ -47,6 +51,9 @@ ingress:
     api-key-ttl: ${INGRESS_API_KEY_CACHE_TTL:60s}
     station-ttl: ${INGRESS_STATION_CACHE_TTL:60s}
     max-size: ${INGRESS_CACHE_MAX_SIZE:10000}
+  monitoring:
+    interval: ${INGRESS_KAFKA_MONITOR_INTERVAL:30s}
+    consumer-group: ${INGRESS_STREAMS_GROUP:streams-aggregator}
 
 management:
   endpoints:

@@ -39,6 +39,10 @@ services:
       kafka:
         condition: service_healthy
     entrypoint: ["/bin/bash", "/opt/init/create-topics.sh"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_REPLICATION_FACTOR: 1
+      KAFKA_MIN_INSYNC_REPLICAS: 1
     volumes:
       - ./docker/kafka/create-topics.sh:/opt/init/create-topics.sh:ro
     restart: "no"
