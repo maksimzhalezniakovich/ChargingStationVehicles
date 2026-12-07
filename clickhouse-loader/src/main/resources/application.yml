@@ -1,0 +1,44 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: clickhouse-loader
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${CLICKHOUSE_LOADER_GROUP:clickhouse-loader}
+      auto-offset-reset: ${CLICKHOUSE_LOADER_OFFSET_RESET:earliest}
+      enable-auto-commit: false
+      max-poll-records: ${CLICKHOUSE_LOADER_MAX_POLL_RECORDS:2000}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      type: batch
+      ack-mode: manual
+      concurrency: ${CLICKHOUSE_LOADER_CONCURRENCY:3}
+
+clickhouse:
+  url: ${CLICKHOUSE_URL:http://localhost:8123}
+  database: ${CLICKHOUSE_DATABASE:telemetry}
+  username: ${CLICKHOUSE_USER:default}
+  password: ${CLICKHOUSE_PASSWORD:charging}
+  timeout: ${CLICKHOUSE_TIMEOUT:30s}
+  loader:
+    raw-topic: ${CLICKHOUSE_RAW_TOPIC:telemetry.raw}
+    hourly-topic: ${CLICKHOUSE_HOURLY_TOPIC:telemetry.agg.hourly}
+    daily-topic: ${CLICKHOUSE_DAILY_TOPIC:telemetry.agg.daily}
+  rollups:
+    enabled: ${CLICKHOUSE_ROLLUPS_ENABLED:true}
+    weekly-lookback-days: ${CLICKHOUSE_WEEKLY_LOOKBACK_DAYS:35}
+    monthly-lookback-days: ${CLICKHOUSE_MONTHLY_LOOKBACK_DAYS:400}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

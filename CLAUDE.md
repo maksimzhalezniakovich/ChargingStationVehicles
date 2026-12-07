@@ -33,6 +33,7 @@
 | `station-publisher` | Генерация телеметрии, буфер и retry при отправке | 8081 |
 | `ingress-service` | Валидация, API-ключи, реестр, Kafka producer | 8082 |
 | `streams-aggregator` | Дедупликация по `event_id`, окна, роллапы | 8083 |
+| `clickhouse-loader` | Загрузка raw и агрегатов из Kafka в ClickHouse | 8085 |
 | `audit-api` | Read-only REST/CSV поверх ClickHouse | 8084 |
 
 Правила зависимостей:
@@ -57,8 +58,9 @@
 4. **Агрегация — Kafka Streams, не Flink.** Flink в проекте не используется.
 5. **PostgreSQL — control plane.** Реестр станций и ключей не участвует в горячем пути;
    ingress читает его через кэш.
-6. **ClickHouse — read side.** `raw_events` — 7 дней, агрегаты — 3 года,
-   идемпотентная запись через `ReplacingMergeTree(version)`.
+6. **ClickHouse — read side.** `raw_events` — 7 дней, `agg_hourly`/`agg_daily`/
+   `agg_weekly`/`agg_monthly` — 3 года, идемпотентная запись через
+   `ReplacingMergeTree(version)`. Схема — `clickhouse-loader/src/main/resources/schema/clickhouse.sql`.
 7. **CQRS.** Audit API только читает. Запись через Audit API невозможна.
 8. **NGINX Ingress** завершает TLS. mTLS и клиентские сертификаты не используются.
 9. **Publisher — эмулятор, не production-станция.** Парк по умолчанию 1500 × 1,
@@ -77,8 +79,12 @@
     дедуплицирует по `event_id` в `WindowStore` (retention 24h), считает часовые
     tumbling-окна (grace 1h) и суточные из часовых (grace 2h). Результат —
     `telemetry.agg.hourly` и `telemetry.agg.daily`. Недельные и месячные роллапы —
-    в ClickHouse (задача #6); прямой записи в CH из Streams нет. Состояние
+    в ClickHouse; прямой записи в CH из Streams нет. Состояние
     восстанавливается из changelog-топиков.
+12. **ClickHouse-загрузчик.** `clickhouse-loader` читает raw и agg-топики батчами,
+    вставляет через HTTP `JSONEachRow` и подтверждает offset только после успешной
+    вставки. Журнал батчей — `ingest_audit`. Недельные и месячные роллапы
+    пересчитываются из `agg_daily FINAL` полным снимком периода, а не MV-инкрементом.
 
 `docs/adr/` — источник истины по решениям. Если решение меняется, добавьте новый ADR,
 а старый пометьте как `Superseded`.
@@ -102,6 +108,8 @@ docker compose -f docker-compose.kafka-ha.yml up -d  # 3-брокерный Kafk
 ./gradlew :ingress-service:test      # Testcontainers: Kafka + PostgreSQL
 ./gradlew :streams-aggregator:bootRun
 ./gradlew :streams-aggregator:test   # TopologyTestDriver + Testcontainers (restart)
+./gradlew :clickhouse-loader:bootRun
+./gradlew :clickhouse-loader:test    # Testcontainers: ClickHouse + Kafka
 
 # Нагрузочная проверка publisher'а против mock-ingress (не входит в обычный CI)
 PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLoadTest*"
@@ -146,12 +154,15 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 - Контракт: `contracts/src/test/.../TelemetryContractTest.kt`.
 - Kafka Streams: `TopologyTestDriver` для дубликатов, поздних событий и роллапов;
   Testcontainers — для восстановления состояния из changelog после рестарта.
+- ClickHouse: Testcontainers — TTL, дедупликация `ReplacingMergeTree`,
+  роллапы из daily, загрузка raw и агрегатов из Kafka.
 - Интеграционные тесты с Kafka/PostgreSQL/ClickHouse: Testcontainers.
 - Нагрузочные проверки — отдельная отложенная задача.
 
 ## Документация
 
 - `docs/operations/kafka.md` — топики, retention, HA-стенд и метрики Kafka.
+- `docs/operations/clickhouse.md` — схема, TTL, загрузчик, роллапы и сверка.
 - `docs/development/git-workflow.md` — процесс веток, коммитов и merge.
 - `docs/adr/README.md` — индекс ADR.
 - `docs/architecture/report.html` — отчёт для защиты архитектуры.

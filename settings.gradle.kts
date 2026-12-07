@@ -9,5 +9,6 @@ include(
     "station-publisher",
     "ingress-service",
     "streams-aggregator",
+    "clickhouse-loader",
     "audit-api",
 )

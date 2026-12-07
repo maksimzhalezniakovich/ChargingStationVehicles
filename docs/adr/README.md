@@ -17,6 +17,7 @@ ADR фиксируют архитектурные решения проекта 
 | [0011](0011-publisher-outbox-retries.md) | Publisher: in-memory outbox, retries и DLQ | Accepted |
 | [0012](0012-ingress-keys-kafka-ack.md) | Ingress: API-ключ, синхронный Kafka ack и DLQ | Accepted |
 | [0013](0013-streams-dedupe-windows-rollups.md) | Kafka Streams: дедупликация, окна и роллапы | Accepted |
+| [0014](0014-clickhouse-loader-and-rollups.md) | ClickHouse: загрузчик и роллапы из daily | Accepted |
 
 ## Статусы
 

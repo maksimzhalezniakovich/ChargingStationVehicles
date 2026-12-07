@@ -6,6 +6,7 @@
 
 ```text
 Станции → HTTP/REST → Ingress + Ingestion → Kafka (durable inbox) → Kafka Streams → ClickHouse → Audit API / BI
+                                                                   ↘ clickhouse-loader ↗
 ```
 
 - Средний поток: **1500 rps**, около **129,6 млн событий в сутки**.
@@ -26,6 +27,7 @@
 | `station-publisher` | Эмулятор парка станций и надёжная отправка | 8081 |
 | `ingress-service` | Приём, валидация, Kafka producer, реестр | 8082 |
 | `streams-aggregator` | Kafka Streams: дедупликация и роллапы | 8083 |
+| `clickhouse-loader` | Загрузка raw и агрегатов из Kafka в ClickHouse | 8085 |
 | `audit-api` | Read-only API и BI | 8084 |
 
 ## Быстрый старт
@@ -43,6 +45,7 @@ docker compose up -d
 ./gradlew :station-publisher:bootRun
 ./gradlew :ingress-service:bootRun
 ./gradlew :streams-aggregator:bootRun
+./gradlew :clickhouse-loader:bootRun
 ./gradlew :audit-api:bootRun
 ```
 
@@ -55,7 +58,7 @@ docker compose up -d
 | Kafka (с хоста) | `localhost:9092` |
 | Kafka UI | http://localhost:8090 |
 | PostgreSQL | `localhost:5432`, БД `charging`, пользователь `charging` |
-| ClickHouse HTTP | http://localhost:8123 |
+| ClickHouse HTTP | http://localhost:8123, `default` / `charging` |
 | ClickHouse native | `localhost:9000` |
 
 Пароли и переменные для запуска сервисов вне Compose — в [.env.example](.env.example).
@@ -236,6 +239,39 @@ telemetry.raw → dedupe(event_id, 24h) → keyBy(station_id, connector_id)
 
 Тесты: `TopologyTestDriver` для дубликатов, поздних событий и роллапов;
 Testcontainers — для восстановления состояния из changelog после рестарта.
+
+## ClickHouse
+
+`clickhouse-loader` читает `telemetry.raw`, `telemetry.agg.hourly` и `telemetry.agg.daily`,
+буферизует записи и вставляет их в ClickHouse батчами через HTTP (`JSONEachRow`).
+Offset подтверждается только после успешной вставки.
+
+| Таблица | Содержимое | TTL | Ключ дедупликации |
+|---|---|---|---|
+| `raw_events` | сырые события | 7 дней | `station_id, event_ts, event_id` |
+| `agg_hourly` | часовые агрегаты | 3 года | `station_id, connector_id, window_start` |
+| `agg_daily` | суточные агрегаты | 3 года | то же |
+| `agg_weekly` | ISO-недели | 3 года | `station_id, connector_id, period_start` |
+| `agg_monthly` | календарные месяцы | 3 года | то же |
+| `ingest_audit` | журнал батчей загрузчика | 90 дней | append-only |
+
+Все таблицы данных — `ReplacingMergeTree(version)`: повторная вставка и replay
+схлопываются по ключу, а `FINAL` в запросах отдаёт актуальную версию.
+Схема применяется загрузчиком при старте из
+`clickhouse-loader/src/main/resources/schema/clickhouse.sql`.
+
+Недельные и месячные роллапы пересчитываются из `agg_daily` полным снимком периода
+(по умолчанию раз в 5 минут). Это идемпотентно: повторный расчёт заменяет строку,
+а не прибавляет к ней.
+
+Проверка:
+
+```bash
+curl.exe -u default:charging "http://localhost:8123/?query=SELECT%20count()%20FROM%20telemetry.raw_events%20FINAL"
+./gradlew :clickhouse-loader:test
+```
+
+Подробно: [docs/operations/clickhouse.md](docs/operations/clickhouse.md).
 
 ## Логи потока
 
