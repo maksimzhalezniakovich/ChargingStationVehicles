@@ -28,7 +28,7 @@ data class PublisherProperties(
     @field:Min(1)
     val bufferCapacity: Int = 200_000,
     @field:Min(1)
-    val senderThreads: Int = 32,
+    val senderThreads: Int = 200,
     @field:NotBlank
     val apiKey: String = "dev-station-key",
     val profile: LoadProfileType = LoadProfileType.CONSTANT,

@@ -84,7 +84,7 @@ docker compose up -d
 | `publisher.connectors-per-station` | `1` | Коннекторов на станцию |
 | `publisher.profile` | `constant` | `constant` или `day` (суточный профиль) |
 | `publisher.buffer-capacity` | `200000` | Предел in-memory буфера |
-| `publisher.sender-threads` | `32` | Виртуальные потоки отправки |
+| `publisher.sender-threads` | `200` | Виртуальные потоки отправки; с запасом под Kafka-ack latency |
 | `publisher.api-key` | `dev-station-key` | API-ключ для заголовка `X-API-Key` |
 | `publisher.dlq-path` | `data/publisher-dlq.jsonl` | Файл для постоянных ошибок |
 | `publisher.retry.*` | `200ms…30s`, jitter `0.2` | Exponential backoff |
@@ -191,6 +191,19 @@ curl.exe http://localhost:8082/actuator/prometheus | Select-String "kafka_"
 - `kafka.consumer.lag`
 
 Подробно: [docs/operations/kafka.md](docs/operations/kafka.md).
+
+## Логи потока
+
+Раз в 5 секунд publisher и ingress пишут фактический throughput в лог:
+
+```text
+publisher: generated=1500.0/s sent=1500.0/s retried=0.0/s dlq=0.0/s buffer.pending=0
+ingress: accepted=1500.0/s (total=45000) rejected=0.0/s rate_limited=0.0/s kafka_failed=0.0/s dlq=0.0/s
+```
+
+Это дешевле построчного логирования: при 1500 rps один запрос — одна строка
+превратилась бы в шум и замедлила сервис. Если `buffer.pending` растёт,
+publisher отправляет быстрее, чем ingress успевает подтверждать.
 
 ## План реализации
 
