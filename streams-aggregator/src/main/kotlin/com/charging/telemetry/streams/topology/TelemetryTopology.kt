@@ -1,9 +1,10 @@
 package com.charging.telemetry.streams.topology
 
+import com.charging.telemetry.contracts.model.AggregateRecord
 import com.charging.telemetry.contracts.model.TelemetryEvent
 import com.charging.telemetry.streams.config.StreamsProperties
 import com.charging.telemetry.streams.model.AggregateMetrics
-import com.charging.telemetry.streams.model.AggregateRecord
+import com.charging.telemetry.streams.model.toRecord
 import com.charging.telemetry.streams.serde.StreamsSerdes
 import io.micrometer.core.instrument.MeterRegistry
 import org.apache.kafka.common.serialization.Serdes
@@ -140,13 +141,12 @@ class TelemetryTopology(
         val connectorId = windowed.key().substringAfter(KEY_SEPARATOR)
         val window = windowed.window()
         val record =
-            AggregateRecord.from(
+            aggregate.toRecord(
                 stationId = stationId,
                 connectorId = connectorId,
                 granularity = granularity,
                 windowStart = Instant.ofEpochMilli(window.start()),
                 windowEnd = Instant.ofEpochMilli(window.end()),
-                metrics = aggregate,
             )
         return KeyValue(
             "${windowed.key()}$KEY_SEPARATOR${window.start()}",

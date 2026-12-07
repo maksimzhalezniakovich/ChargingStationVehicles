@@ -1,9 +1,9 @@
 package com.charging.telemetry.streams.serde
 
 import com.charging.telemetry.contracts.TelemetryJson
+import com.charging.telemetry.contracts.model.AggregateRecord
 import com.charging.telemetry.contracts.model.TelemetryEvent
 import com.charging.telemetry.streams.model.AggregateMetrics
-import com.charging.telemetry.streams.model.AggregateRecord
 import org.apache.kafka.common.serialization.Deserializer
 import org.apache.kafka.common.serialization.Serde
 import org.apache.kafka.common.serialization.Serializer

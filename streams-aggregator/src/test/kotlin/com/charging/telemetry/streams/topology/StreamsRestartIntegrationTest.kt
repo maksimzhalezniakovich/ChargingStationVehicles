@@ -1,9 +1,9 @@
 package com.charging.telemetry.streams.topology
 
 import com.charging.telemetry.contracts.TelemetryJson
+import com.charging.telemetry.contracts.model.AggregateRecord
 import com.charging.telemetry.contracts.model.TelemetryEvent
 import com.charging.telemetry.streams.config.StreamsProperties
-import com.charging.telemetry.streams.model.AggregateRecord
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.apache.kafka.clients.admin.AdminClient
 import org.apache.kafka.clients.admin.AdminClientConfig
