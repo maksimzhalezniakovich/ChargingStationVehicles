@@ -58,11 +58,11 @@ class IngressIntegrationTest {
 
     @Test
     fun `registry is seeded with demo stations and key`() {
-        val stations = jdbcTemplate.queryForObject("SELECT count(*) FROM stations", Long::class.java)
-        val keys = jdbcTemplate.queryForObject("SELECT count(*) FROM api_keys", Long::class.java)
+        val stations = requireNotNull(jdbcTemplate.queryForObject("SELECT count(*) FROM stations", Long::class.java))
+        val keys = requireNotNull(jdbcTemplate.queryForObject("SELECT count(*) FROM api_keys", Long::class.java))
 
-        assertTrue(stations != null && stations >= 1500)
-        assertTrue(keys != null && keys >= 1)
+        assertTrue(stations >= 1500)
+        assertTrue(keys >= 1)
     }
 
     @Test
@@ -299,10 +299,10 @@ class IngressIntegrationTest {
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url", postgres::getJdbcUrl)
-            registry.add("spring.datasource.username", postgres::getUsername)
-            registry.add("spring.datasource.password", postgres::getPassword)
-            registry.add("spring.kafka.bootstrap-servers", kafka::getBootstrapServers)
+            registry.add("spring.datasource.url") { postgres.jdbcUrl }
+            registry.add("spring.datasource.username") { postgres.username }
+            registry.add("spring.datasource.password") { postgres.password }
+            registry.add("spring.kafka.bootstrap-servers") { kafka.bootstrapServers }
         }
     }
 }
