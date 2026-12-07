@@ -9,6 +9,8 @@ Kafka хранит сырые события между ingress и Kafka Streams
 |---|---|---|---|---|---|---|
 | `telemetry.raw` | 12 | 3 | 2 | 7 дней | zstd | `station_id` |
 | `telemetry.dlq` | 3 | 3 | 2 | 14 дней | zstd | `station_id` или `unknown` |
+| `telemetry.agg.hourly` | 12 | 3 | 2 | 14 дней | zstd | `station_id\|connector_id\|window_start` |
+| `telemetry.agg.daily` | 12 | 3 | 2 | 30 дней | zstd | `station_id\|connector_id\|window_start` |
 
 Локальный single-broker стенд использует RF=1 и `min.insync.replicas=1`, потому что
 второй и третий брокеры отсутствуют. Production-конфигурация — RF=3, min ISR=2.
@@ -35,6 +37,10 @@ Kafka хранит сырые события между ingress и Kafka Streams
 | `KAFKA_DLQ_PARTITIONS` | `3` | Партиции DLQ |
 | `KAFKA_RAW_RETENTION_MS` | `604800000` | 7 дней |
 | `KAFKA_DLQ_RETENTION_MS` | `1209600000` | 14 дней |
+| `KAFKA_AGG_HOURLY_PARTITIONS` | `12` | Партиции часовых агрегатов |
+| `KAFKA_AGG_DAILY_PARTITIONS` | `12` | Партиции суточных агрегатов |
+| `KAFKA_AGG_HOURLY_RETENTION_MS` | `1209600000` | 14 дней |
+| `KAFKA_AGG_DAILY_RETENTION_MS` | `2592000000` | 30 дней |
 | `KAFKA_COMPRESSION_TYPE` | `zstd` | Сжатие |
 
 Локально скрипт запускается сервисом `kafka-init` в `docker-compose.yml`.
@@ -142,12 +148,29 @@ curl.exe http://localhost:8082/actuator/prometheus | Select-String "kafka_"
 curl.exe "http://localhost:8082/actuator/metrics/kafka.topic.replication_factor?tag=topic:telemetry.raw"
 ```
 
-## Consumer lag и Streams
+## Kafka Streams
 
-`streams-aggregator` появится в задаче #5. До этого `kafka.consumer.lag` равен нулю,
-потому что consumer group ещё не существует. Когда Streams запустится, монитор
-начнёт считать лаг по группе `streams-aggregator` (имя настраивается через
-`ingress.monitoring.consumer-group`).
+`streams-aggregator` читает `telemetry.raw`, дедуплицирует события по `event_id`
+и считает агрегаты. Подробности топологии — в
+[ADR-0013](../adr/0013-streams-dedupe-windows-rollups.md).
 
-Internal topics Kafka Streams (`*-changelog`, `*-repartition`) создаются самим
-Streams. Их replication factor и min ISR настраиваются в задаче #5.
+- consumer group — `streams-aggregator` (`STREAMS_APPLICATION_ID`);
+- `kafka.consumer.lag{group="streams-aggregator", topic="telemetry.raw"}` в ingress
+  показывает отставание Streams от потока сырых событий;
+- состояние хранится в `STREAMS_STATE_DIR` (по умолчанию `data/streams-state`);
+- после падения состояние восстанавливается из changelog-топиков.
+
+Internal topics создаются самим Kafka Streams:
+
+| Топик | Назначение |
+|---|---|
+| `<app-id>-dedupe-store-changelog` | Восстановление window store дедупликации |
+| `<app-id>-hourly-aggregate-changelog` | Состояние часовых окон |
+| `<app-id>-daily-aggregate-changelog` | Состояние суточных окон |
+| `<app-id>-by-station-connector-repartition` | Перепартиционирование по `station_id\|connector_id` |
+| `<app-id>-daily-aggregate-repartition` | Вход суточного агрегатора из часовых |
+| `<app-id>-hourly-suppress-store-changelog` | Буфер suppress часового окна |
+| `<app-id>-daily-suppress-store-changelog` | Буфер suppress суточного окна |
+
+Replication factor внутренних топиков задаётся `STREAMS_REPLICATION_FACTOR`
+(production — `3`), min ISR — на уровне брокера/топика. Локально используется `1`.

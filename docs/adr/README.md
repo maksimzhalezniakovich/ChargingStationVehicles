@@ -16,6 +16,7 @@ ADR фиксируют архитектурные решения проекта 
 | [0010](0010-monorepo-modules.md) | Монорепозиторий и модульная структура Gradle | Accepted |
 | [0011](0011-publisher-outbox-retries.md) | Publisher: in-memory outbox, retries и DLQ | Accepted |
 | [0012](0012-ingress-keys-kafka-ack.md) | Ingress: API-ключ, синхронный Kafka ack и DLQ | Accepted |
+| [0013](0013-streams-dedupe-windows-rollups.md) | Kafka Streams: дедупликация, окна и роллапы | Accepted |
 
 ## Статусы
 

@@ -49,10 +49,11 @@
    не подтвердила запись.
 3. **Kafka — durable inbox.** `telemetry.raw`: 12 партиций, ключ `station_id`,
    retention 7 дней, zstd. `telemetry.dlq`: 3 партиции, retention 14 дней.
+   Агрегаты: `telemetry.agg.hourly` — 14 дней, `telemetry.agg.daily` — 30 дней.
    Production: RF=3, `min.insync.replicas=2`; локально RF=1/min ISR=1.
    Для проверки RF=3 есть `docker-compose.kafka-ha.yml` (3 брокера).
    Ingress публикует метрики `kafka.topic.*` и `kafka.consumer.lag` через
-   `KafkaTopicMonitor`; internal topics Streams появятся в задаче #5.
+   `KafkaTopicMonitor`; internal topics Streams создаёт сам.
 4. **Агрегация — Kafka Streams, не Flink.** Flink в проекте не используется.
 5. **PostgreSQL — control plane.** Реестр станций и ключей не участвует в горячем пути;
    ingress читает его через кэш.
@@ -72,6 +73,12 @@
     один операторский ключ `dev-station-key`. Невалидные аутентифицированные
     события уходят в `telemetry.dlq`; rate limit — 10 rps на станцию.
     Seed: 1500 станций × 1 коннектор через Flyway.
+11. **Streams: event time и окна.** `streams-aggregator` читает `telemetry.raw`,
+    дедуплицирует по `event_id` в `WindowStore` (retention 24h), считает часовые
+    tumbling-окна (grace 1h) и суточные из часовых (grace 2h). Результат —
+    `telemetry.agg.hourly` и `telemetry.agg.daily`. Недельные и месячные роллапы —
+    в ClickHouse (задача #6); прямой записи в CH из Streams нет. Состояние
+    восстанавливается из changelog-топиков.
 
 `docs/adr/` — источник истины по решениям. Если решение меняется, добавьте новый ADR,
 а старый пометьте как `Superseded`.
@@ -94,6 +101,7 @@ docker compose -f docker-compose.kafka-ha.yml up -d  # 3-брокерный Kafk
 ./gradlew :ingress-service:bootRun
 ./gradlew :ingress-service:test      # Testcontainers: Kafka + PostgreSQL
 ./gradlew :streams-aggregator:bootRun
+./gradlew :streams-aggregator:test   # TopologyTestDriver + Testcontainers (restart)
 
 # Нагрузочная проверка publisher'а против mock-ingress (не входит в обычный CI)
 PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLoadTest*"
@@ -136,7 +144,8 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 ## Тестирование
 
 - Контракт: `contracts/src/test/.../TelemetryContractTest.kt`.
-- Kafka Streams: `TopologyTestDriver`, без реального кластера.
+- Kafka Streams: `TopologyTestDriver` для дубликатов, поздних событий и роллапов;
+  Testcontainers — для восстановления состояния из changelog после рестарта.
 - Интеграционные тесты с Kafka/PostgreSQL/ClickHouse: Testcontainers.
 - Нагрузочные проверки — отдельная отложенная задача.
 
