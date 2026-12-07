@@ -61,7 +61,11 @@
 6. **ClickHouse — read side.** `raw_events` — 7 дней, `agg_hourly`/`agg_daily`/
    `agg_weekly`/`agg_monthly` — 3 года, идемпотентная запись через
    `ReplacingMergeTree(version)`. Схема — `clickhouse-loader/src/main/resources/schema/clickhouse.sql`.
-7. **CQRS.** Audit API только читает. Запись через Audit API невозможна.
+7. **CQRS.** Audit API только читает. Запись через Audit API невозможна:
+   у ClickHouse-пользователя `audit` только `GRANT SELECT`, write-endpoint'ов нет.
+   Endpoint'ы: `/v1/aggregates`, `/v1/aggregates/export.csv`, `/v1/stations`;
+   OpenAPI — springdoc 3.x. Аутентификация и rate limit пока не включены,
+   сервис внутренний; каждый запрос к `/v1/*` пишется в лог.
 8. **NGINX Ingress** завершает TLS. mTLS и клиентские сертификаты не используются.
 9. **Publisher — эмулятор, не production-станция.** Парк по умолчанию 1500 × 1,
    целевой поток 1500 rps. Локальный буфер **in-memory**: переживает недоступность
@@ -110,6 +114,7 @@ docker compose -f docker-compose.kafka-ha.yml up -d  # 3-брокерный Kafk
 ./gradlew :streams-aggregator:test   # TopologyTestDriver + Testcontainers (restart)
 ./gradlew :clickhouse-loader:bootRun
 ./gradlew :clickhouse-loader:test    # Testcontainers: ClickHouse + Kafka
+./gradlew :audit-api:test            # Testcontainers: ClickHouse + PostgreSQL
 
 # Нагрузочная проверка publisher'а против mock-ingress (не входит в обычный CI)
 PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLoadTest*"
@@ -156,6 +161,8 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
   Testcontainers — для восстановления состояния из changelog после рестарта.
 - ClickHouse: Testcontainers — TTL, дедупликация `ReplacingMergeTree`,
   роллапы из daily, загрузка raw и агрегатов из Kafka.
+- Audit API: Testcontainers ClickHouse + PostgreSQL — фильтры, пагинация, CSV,
+  справочник станций, OpenAPI и невозможность записи под пользователем `audit`.
 - Интеграционные тесты с Kafka/PostgreSQL/ClickHouse: Testcontainers.
 - Нагрузочные проверки — отдельная отложенная задача.
 
@@ -163,6 +170,7 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 
 - `docs/operations/kafka.md` — топики, retention, HA-стенд и метрики Kafka.
 - `docs/operations/clickhouse.md` — схема, TTL, загрузчик, роллапы и сверка.
+- `docs/operations/audit-api.md` — endpoint'ы, параметры, лимиты и read-only доступ.
 - `docs/development/git-workflow.md` — процесс веток, коммитов и merge.
 - `docs/adr/README.md` — индекс ADR.
 - `docs/architecture/report.html` — отчёт для защиты архитектуры.

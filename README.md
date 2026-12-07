@@ -60,6 +60,7 @@ docker compose up -d
 | PostgreSQL | `localhost:5432`, БД `charging`, пользователь `charging` |
 | ClickHouse HTTP | http://localhost:8123, `default` / `charging` |
 | ClickHouse native | `localhost:9000` |
+| Audit API | http://localhost:8084, Swagger UI — `/swagger-ui.html` |
 
 Пароли и переменные для запуска сервисов вне Compose — в [.env.example](.env.example).
 
@@ -272,6 +273,31 @@ curl.exe -u default:charging "http://localhost:8123/?query=SELECT%20count()%20FR
 ```
 
 Подробно: [docs/operations/clickhouse.md](docs/operations/clickhouse.md).
+
+## Audit API
+
+Read-only сервис на порту 8084.
+
+| Endpoint | Назначение |
+|---|---|
+| `GET /v1/aggregates` | Агрегаты с фильтрами по гранулярности, станции и периоду |
+| `GET /v1/aggregates/export.csv` | CSV-выгрузка с теми же фильтрами |
+| `GET /v1/stations` | Станции и коннекторы из PostgreSQL-реестра |
+| `GET /swagger-ui.html` | Swagger UI, спецификация — `/v3/api-docs` |
+
+```bash
+curl "http://localhost:8084/v1/aggregates?granularity=day&station_id=ST-000001&from=2026-12-01&to=2026-12-08"
+curl -o aggregates.csv "http://localhost:8084/v1/aggregates/export.csv?granularity=month&from=2026-01-01&to=2027-01-01"
+```
+
+Ограничения: `size` до 1000, диапазон `hour` — 31 день, `day` — 366 дней,
+`week`/`month` — 3 года, экспорт — до 1 млн строк, таймаут запроса — 30 секунд.
+Запись невозможна: у пользователя ClickHouse `audit` только `GRANT SELECT`,
+write-endpoint'ов нет. Каждый запрос к `/v1/*` пишется в лог доступа.
+
+Аутентификация и rate limit пока не включены — сервис считается внутренним.
+
+Подробно: [docs/operations/audit-api.md](docs/operations/audit-api.md).
 
 ## Логи потока
 

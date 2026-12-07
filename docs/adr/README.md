@@ -18,6 +18,7 @@ ADR фиксируют архитектурные решения проекта 
 | [0012](0012-ingress-keys-kafka-ack.md) | Ingress: API-ключ, синхронный Kafka ack и DLQ | Accepted |
 | [0013](0013-streams-dedupe-windows-rollups.md) | Kafka Streams: дедупликация, окна и роллапы | Accepted |
 | [0014](0014-clickhouse-loader-and-rollups.md) | ClickHouse: загрузчик и роллапы из daily | Accepted |
+| [0015](0015-audit-api-read-only.md) | Read-only Audit API поверх ClickHouse | Accepted |
 
 ## Статусы
 
