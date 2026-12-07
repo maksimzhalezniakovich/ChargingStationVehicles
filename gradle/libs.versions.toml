@@ -18,6 +18,7 @@ spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-star
 spring-kafka-test = { module = "org.springframework.kafka:spring-kafka-test" }
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 kafka-streams = { module = "org.apache.kafka:kafka-streams" }
+kafka-streams-test-utils = { module = "org.apache.kafka:kafka-streams-test-utils" }
 postgresql = { module = "org.postgresql:postgresql" }
 micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }

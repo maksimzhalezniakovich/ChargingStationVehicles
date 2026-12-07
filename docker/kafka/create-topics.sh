@@ -22,6 +22,10 @@ fi
 
 RAW_RETENTION_MS="${KAFKA_RAW_RETENTION_MS:-604800000}"
 DLQ_RETENTION_MS="${KAFKA_DLQ_RETENTION_MS:-1209600000}"
+AGG_HOURLY_PARTITIONS="${KAFKA_AGG_HOURLY_PARTITIONS:-12}"
+AGG_DAILY_PARTITIONS="${KAFKA_AGG_DAILY_PARTITIONS:-12}"
+AGG_HOURLY_RETENTION_MS="${KAFKA_AGG_HOURLY_RETENTION_MS:-1209600000}"
+AGG_DAILY_RETENTION_MS="${KAFKA_AGG_DAILY_RETENTION_MS:-2592000000}"
 COMPRESSION_TYPE="${KAFKA_COMPRESSION_TYPE:-zstd}"
 
 echo "Kafka: ${BOOTSTRAP_SERVER}, RF=${REPLICATION_FACTOR}, min.insync.replicas=${MIN_INSYNC_REPLICAS}"
@@ -55,8 +59,12 @@ create_topic() {
 
 create_topic "telemetry.raw" "${RAW_PARTITIONS}" "${RAW_RETENTION_MS}"
 create_topic "telemetry.dlq" "${DLQ_PARTITIONS}" "${DLQ_RETENTION_MS}"
+create_topic "telemetry.agg.hourly" "${AGG_HOURLY_PARTITIONS}" "${AGG_HOURLY_RETENTION_MS}"
+create_topic "telemetry.agg.daily" "${AGG_DAILY_PARTITIONS}" "${AGG_DAILY_RETENTION_MS}"
 
 echo "Готово:"
 "${KAFKA_TOPICS}" --bootstrap-server "${BOOTSTRAP_SERVER}" --list
 "${KAFKA_TOPICS}" --bootstrap-server "${BOOTSTRAP_SERVER}" --describe --topic telemetry.raw
 "${KAFKA_TOPICS}" --bootstrap-server "${BOOTSTRAP_SERVER}" --describe --topic telemetry.dlq
+"${KAFKA_TOPICS}" --bootstrap-server "${BOOTSTRAP_SERVER}" --describe --topic telemetry.agg.hourly
+"${KAFKA_TOPICS}" --bootstrap-server "${BOOTSTRAP_SERVER}" --describe --topic telemetry.agg.daily

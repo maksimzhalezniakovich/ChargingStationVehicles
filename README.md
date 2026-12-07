@@ -156,6 +156,8 @@ Kafka — durable inbox между ingress и агрегацией.
 |---|---|---|---|---|
 | `telemetry.raw` | 12 | 3 | 2 | 7 дней |
 | `telemetry.dlq` | 3 | 3 | 2 | 14 дней |
+| `telemetry.agg.hourly` | 12 | 3 | 2 | 14 дней |
+| `telemetry.agg.daily` | 12 | 3 | 2 | 30 дней |
 
 Локальный single-broker стенд использует RF=1/min ISR=1. Топики создаются
 идемпотентным скриптом `docker/kafka/create-topics.sh` через сервис `kafka-init`.
@@ -191,6 +193,49 @@ curl.exe http://localhost:8082/actuator/prometheus | Select-String "kafka_"
 - `kafka.consumer.lag`
 
 Подробно: [docs/operations/kafka.md](docs/operations/kafka.md).
+
+## Kafka Streams
+
+`streams-aggregator` читает `telemetry.raw`, дедуплицирует события по `event_id`
+и считает часовые и суточные агрегаты.
+
+```text
+telemetry.raw → dedupe(event_id, 24h) → keyBy(station_id, connector_id)
+  → tumbling 1h (grace 1h) → telemetry.agg.hourly
+  → tumbling 24h (grace 2h) → telemetry.agg.daily
+```
+
+- Event time — `event_ts` станции, а не время записи в Kafka.
+- Дубликаты отбрасываются до окон; состояние дедупликации — 24 часа.
+- Поздние события в пределах grace учитываются, после закрытия окна — отбрасываются.
+- `suppress(untilWindowCloses)` отдаёт одно финальное значение на окно.
+- Уникальные сессии хранятся множеством и объединяются при роллапе, поэтому
+  суточный `session_count` точен.
+- Недельные и месячные агрегаты считаются в ClickHouse из суточных (задача #6).
+- Состояние восстанавливается из changelog-топиков после рестарта.
+
+Метрики: `streams.dedupe.accepted`, `streams.dedupe.duplicates`,
+`streams.raw.parse_errors`.
+
+| Параметр | По умолчанию | Назначение |
+|---|---|---|
+| `spring.kafka.streams.application-id` | `streams-aggregator` | Consumer group |
+| `streams.dedupe-retention` | `24h` | Горизонт дедупликации |
+| `streams.window-size` | `1h` | Часовое окно |
+| `streams.grace` | `1h` | Grace часового окна |
+| `streams.daily-grace` | `2h` | Grace суточного окна |
+| `streams.aggregate-partitions` | `12` | Партиции agg-топиков |
+| `streams.state-dir` | `data/streams-state` | Локальное состояние RocksDB |
+
+Запуск и тесты:
+
+```bash
+./gradlew :streams-aggregator:bootRun
+./gradlew :streams-aggregator:test
+```
+
+Тесты: `TopologyTestDriver` для дубликатов, поздних событий и роллапов;
+Testcontainers — для восстановления состояния из changelog после рестарта.
 
 ## Логи потока
 
