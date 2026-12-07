@@ -18,5 +18,10 @@ dependencies {
     implementation(libs.micrometer.prometheus)
     implementation(kotlin("reflect"))
 
+    testImplementation(kotlin("test"))
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.kafka.streams.test.utils)
+    testImplementation(libs.testcontainers.kafka)
+    testImplementation(libs.testcontainers.junit.jupiter)
+    testImplementation(libs.awaitility)
 }
