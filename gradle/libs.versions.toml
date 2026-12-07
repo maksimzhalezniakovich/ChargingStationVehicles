@@ -5,6 +5,7 @@ ktlint = "14.2.0"
 jackson = "3.1.8"
 networknt = "3.0.9"
 junit = "6.1.3"
+springdoc = "3.2.1"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
@@ -22,6 +23,7 @@ kafka-streams-test-utils = { module = "org.apache.kafka:kafka-streams-test-utils
 postgresql = { module = "org.postgresql:postgresql" }
 micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
+springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 jackson-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
 networknt-json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "networknt" }

@@ -4,11 +4,33 @@ server:
 spring:
   application:
     name: audit-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/charging}
+    username: ${DB_USER:charging}
+    password: ${DB_PASSWORD:charging}
+    hikari:
+      maximum-pool-size: 5
+      read-only: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+clickhouse:
+  url: ${CLICKHOUSE_URL:http://localhost:8123}
+  database: ${CLICKHOUSE_DATABASE:telemetry}
+  username: ${AUDIT_CLICKHOUSE_USER:audit}
+  password: ${AUDIT_CLICKHOUSE_PASSWORD:audit}
+  timeout: ${AUDIT_CLICKHOUSE_TIMEOUT:30s}
+  max-execution-time: ${AUDIT_CLICKHOUSE_MAX_EXECUTION_TIME:30s}
 
 audit:
-  clickhouse:
-    url: ${CLICKHOUSE_URL:http://localhost:8123}
-    database: ${CLICKHOUSE_DATABASE:telemetry}
+  default-page-size: ${AUDIT_DEFAULT_PAGE_SIZE:100}
+  max-page-size: ${AUDIT_MAX_PAGE_SIZE:1000}
+  default-range-days: ${AUDIT_DEFAULT_RANGE_DAYS:30}
+  max-export-rows: ${AUDIT_MAX_EXPORT_ROWS:1000000}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
 
 management:
   endpoints:
