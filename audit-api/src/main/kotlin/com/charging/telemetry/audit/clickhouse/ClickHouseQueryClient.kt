@@ -16,8 +16,8 @@ import java.nio.charset.StandardCharsets
  * Read-only HTTP-клиент ClickHouse для Audit API.
  *
  * Запросы идут с `param_*`-параметрами, поэтому значения станции и периода
- * не склеиваются в SQL-строку. Пользователь ClickHouse (`audit`) имеет
- * `readonly = 1`, запись через этот клиент невозможна.
+ * не склеиваются в SQL-строку. У пользователя ClickHouse (`audit`) только
+ * `GRANT SELECT`, поэтому запись через этот клиент невозможна.
  */
 @Component
 class ClickHouseQueryClient(
