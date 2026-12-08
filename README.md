@@ -224,12 +224,19 @@ telemetry.raw → dedupe(event_id, 24h) → keyBy(station_id, connector_id)
 | Параметр | По умолчанию | Назначение |
 |---|---|---|
 | `spring.kafka.streams.application-id` | `streams-aggregator` | Consumer group |
+| `STREAMS_THREADS` | `4` | Потоков Streams; не больше числа партиций (12) и ядер |
+| `STREAMS_COMMIT_INTERVAL_MS` | `5000` | Интервал коммита offset'ов |
 | `streams.dedupe-retention` | `24h` | Горизонт дедупликации |
 | `streams.window-size` | `1h` | Часовое окно |
 | `streams.grace` | `1h` | Grace часового окна |
 | `streams.daily-grace` | `2h` | Grace суточного окна |
 | `streams.aggregate-partitions` | `12` | Партиции agg-топиков |
 | `streams.state-dir` | `data/streams-state` | Локальное состояние RocksDB |
+
+Число потоков ограничено числом партиций repartition/agg-топиков (12) и ядрами
+машины. На локальном 4-ядерном стенде 4 потока догоняют накопленный лаг примерно
+в 10 раз быстрее одного; `commit.interval.ms=5000` снижает накладные расходы на
+коммиты, а более длинный интервал компенсируется дедупликацией по `event_id`.
 
 Запуск и тесты:
 
@@ -276,8 +283,9 @@ curl.exe -u default:charging "http://localhost:8123/?query=SELECT%20count()%20FR
 
 ## Grafana
 
-Дашборды аудита поверх ClickHouse. Grafana поднимается вместе с остальным стендом
-и читает `agg_daily` под пользователем `audit` с единственным правом `GRANT SELECT`.
+Дашборды аудита и оперативный обзор поверх ClickHouse. Grafana поднимается вместе
+с остальным стендом и читает ClickHouse под пользователем `audit`
+с единственным правом `GRANT SELECT`.
 
 ```bash
 docker compose up -d grafana
@@ -288,8 +296,13 @@ docker compose up -d grafana
 
 | Дашборд | Содержимое |
 |---|---|
-| `audit-overview` | события, энергия, сессии и топ станций за период |
-| `audit-station` | детализация по станции и коннекторам |
+| `audit-overview` | события, энергия, сессии и топ станций за период (агрегаты `agg_daily`, `FINAL`) |
+| `audit-station` | детализация по станции и коннекторам (агрегаты `agg_daily`, `FINAL`) |
+| `audit-live` | оперативный обзор `raw_events`: скорость событий/с, события по минутам, мощность, температура, состояния, последние события |
+
+`audit-live` обновляется каждые 30 секунд и читает `raw_events` **без** `FINAL`
+ради скорости — это оперативный обзор, возможны редкие дубликаты доставки.
+Аудиторские цифры — только в `audit-overview`/`audit-station` и Audit API.
 
 Источник данных и дашборды описаны в `docker/grafana/provisioning`. Плагин
 `grafana-clickhouse-datasource` устанавливается при первом старте контейнера,
@@ -299,6 +312,7 @@ docker compose up -d grafana
 свой пароль, TLS и отключение анонимного доступа.
 
 Подробно: [docs/operations/grafana.md](docs/operations/grafana.md).
+
 ## Audit API
 
 Read-only сервис на порту 8084.
@@ -353,7 +367,9 @@ publisher отправляет быстрее, чем ingress успевает �
 
 Деплой и Kubernetes отложены: задача #30 закрыта как `deferred`.
 Дашборды Grafana ведутся отдельной задачей
-[#43](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/43).
+[#43](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/43),
+оперативный Live-дашборд — задачей
+[#45](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/45).
 
 ## Разработка
 

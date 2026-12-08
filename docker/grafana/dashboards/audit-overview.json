@@ -11,6 +11,15 @@
     "from": "now-30d",
     "to": "now"
   },
+  "links": [
+    {
+      "title": "Audit live",
+      "url": "/d/audit-live",
+      "type": "link",
+      "icon": "dashboard",
+      "targetBlank": false
+    }
+  ],
   "templating": {
     "list": []
   },

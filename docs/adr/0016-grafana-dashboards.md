@@ -25,8 +25,10 @@ ClickHouse уже содержит готовые таблицы `agg_daily`/`ag
 - datasource `clickhouse-audit` подключается к ClickHouse по HTTP (8123) под
   пользователем `audit` с единственным правом `GRANT SELECT`;
 - datasource и дашборды провижинятся как код из `docker/grafana`;
-- два дашборда: `audit-overview` и `audit-station`; запросы читают
-  `telemetry.agg_daily` через `FINAL` и макросы `$__timeFilter_ms`;
+- три дашборда: аудиторские `audit-overview` и `audit-station` читают
+  `telemetry.agg_daily` через `FINAL`, оперативный `audit-live` читает
+  `raw_events` без `FINAL` ради скорости (возможны редкие дубликаты доставки);
+  все запросы используют макросы `$__timeFilter_ms`;
 - логин и пароль ClickHouse передаются через переменные окружения
   `CLICKHOUSE_AUDIT_USER` / `CLICKHOUSE_AUDIT_PASSWORD`;
 - PostgreSQL в Grafana не подключается: реестр станций остаётся за Audit API.

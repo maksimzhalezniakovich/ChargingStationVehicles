@@ -44,19 +44,39 @@ Grafana :3000 → ClickHouse HTTP :8123 (пользователь audit, GRANT S
 |---|---|---|
 | `audit-overview` | Audit overview | события, энергия, станции, уникальные сессии, динамика по дням, топ-15 станций |
 | `audit-station` | Audit station detail | детализация выбранной станции: события, энергия, сессии, температура, разрезы по коннекторам |
+| `audit-live` | Audit live | оперативный обзор `raw_events`: скорость событий/с, события по минутам, активность станций, мощность, температура, состояния, последние события |
 
-Оба дашборда читают `telemetry.agg_daily` через `FINAL`. Диапазон по умолчанию —
-30 дней; таблица `agg_daily` хранит данные 3 года, но дашборд ограничен суточной
-гранулярностью. Почасовые и недельные/месячные срезы доступны через Audit API.
+`audit-overview` и `audit-station` читают `telemetry.agg_daily` через `FINAL`.
+Диапазон по умолчанию — 30 дней; таблица `agg_daily` хранит данные 3 года, но
+дашборд ограничен суточной гранулярностью. Почасовые и недельные/месячные срезы
+доступны через Audit API.
 
 Особенности запросов:
 
-- диапазон задаётся макросами плагина `$__timeFilter_ms(t.window_start)` —
-  они подставляют границы с миллисекундной точностью, совместимой с `DateTime64(3)`;
-- `FINAL` схлопывает версии `ReplacingMergeTree` и отдаёт актуальные строки;
+- диапазон задаётся макросами плагина `$__timeFilter_ms(...)` — они подставляют
+  границы с миллисекундной точностью, совместимой с `DateTime64(3)`;
+- в аудиторских дашбордах `FINAL` схлопывает версии `ReplacingMergeTree`
+  и отдаёт актуальные строки;
 - уникальные сессии считаются как `uniqExact(session)` по `arrayJoin(session_ids)`,
   поэтому не задваиваются между коннекторами и днями;
 - в таблице топ-станций есть ссылка на `audit-station` с подстановкой `station_id`.
+
+`audit-live` — оперативный, а не аудиторский дашборд:
+
+- читает `raw_events` за последний час, автообновление каждые 30 секунд;
+- время отображается в часовом поясе браузера (`timezone: browser`), поэтому
+  подписи минуты совпадают с локальными часами; аудиторские дашборды остаются
+  в UTC, потому что суточные окна определены в UTC;
+- панель «Скорость, событий/с» считает среднее по последней минуте данных
+  (`max(event_ts)`), а не по `now()`, и показывает рядом отставание `event_ts`
+  от текущего времени: при заполненном буфере publisher события приходят
+  с задержкой. Остальные панели считаются за диапазон дашборда;
+- запросы идут **без** `FINAL`: это быстрее, но до фонового merge возможны
+  редкие дубликаты повторно доставленных событий;
+- агрегаты по минутам, станциям и состояниям считаются на лету, поэтому при
+  росте `raw_events` за сутки запросы становятся тяжелее — диапазон стоит
+  держать в пределах часа;
+- аудиторские цифры берутся из `audit-overview`, `audit-station` или Audit API.
 
 Дашборды можно править в UI (`allowUiUpdates: true`) для экспериментов, но
 источник истины — JSON-файлы в репозитории: после перезапуска Grafana
@@ -75,6 +95,8 @@ Grafana :3000 → ClickHouse HTTP :8123 (пользователь audit, GRANT S
 
 Aggregates появляются после закрытия часового окна и записи в
 `telemetry.agg.hourly`/`telemetry.agg.daily` и загрузки в ClickHouse.
+`audit-live` начинает показывать данные сразу, как только загрузчик вставит
+первые строки в `raw_events`, — ждать закрытия окон не нужно.
 
 Пользователь `audit` создаётся init-скриптом
 `docker/clickhouse/init/002-audit-user.sql` только на чистом volume ClickHouse.
@@ -95,9 +117,11 @@ curl http://localhost:3000/api/health
 # datasource и дашборды (логин admin/admin)
 curl -u admin:admin http://localhost:3000/api/datasources/uid/clickhouse-audit
 curl -u admin:admin http://localhost:3000/api/dashboards/uid/audit-overview
+curl -u admin:admin http://localhost:3000/api/dashboards/uid/audit-live
 
 # сам источник данных отвечает под audit
 curl -u audit:audit "http://localhost:8123/?database=telemetry&query=SELECT%20count()%20FROM%20agg_daily%20FINAL"
+curl -u audit:audit "http://localhost:8123/?database=telemetry&query=SELECT%20count()%20FROM%20raw_events%20WHERE%20event_ts%20%3E%3D%20now()%20-%20INTERVAL%201%20HOUR"
 ```
 
 ## Ограничения и production
@@ -120,6 +144,7 @@ curl -u audit:audit "http://localhost:8123/?database=telemetry&query=SELECT%20co
 |---|---|
 | Datasource «connection refused» | ClickHouse не healthy; проверьте `docker compose ps clickhouse` |
 | `401` от ClickHouse | пользователь `audit` не создан на существующем volume; примените init-скрипт вручную |
-| Панели пустые | в `agg_daily` нет данных за выбранный период; проверьте загрузчик и диапазон времени |
+| Панели пустые | `audit-live` — в `raw_events` нет событий; аудиторские дашборды — нет строк в `agg_daily` за период (суточное окно закрывается на следующий день + 2 часа grace) |
 | Плагин не установился | нет доступа в интернет; смотрите `docker compose logs grafana` |
+| Новый дашборд не появился | файл мог не подхватиться на лету; перезапустите `docker compose restart grafana` |
 | Дашбордов нет в UI | проверьте путь `/var/lib/grafana/dashboards` и права на JSON-файлы |
