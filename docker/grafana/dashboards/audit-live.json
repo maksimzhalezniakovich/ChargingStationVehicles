@@ -3,7 +3,7 @@
   "title": "Audit live",
   "description": "Оперативный обзор raw_events. Панели читают таблицу без FINAL ради скорости: возможны редкие дубликаты доставки. Аудит — в audit-overview.",
   "tags": ["audit", "charging", "clickhouse", "live"],
-  "timezone": "utc",
+  "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
   "editable": true,
@@ -26,6 +26,160 @@
   },
   "panels": [
     {
+      "id": 9,
+      "type": "stat",
+      "title": "Скорость, событий/с",
+      "description": "Скорость по последней минуте данных (max(event_ts)) и отставание event_ts от текущего времени. Не зависит от выбранного диапазона.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-audit"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "events_per_second"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "События/с"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "data_lag_seconds"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Задержка, с"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 60
+                    },
+                    {
+                      "color": "red",
+                      "value": 300
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-audit"
+          },
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT round(count() / 60, 0) AS \"events_per_second\",\n       dateDiff('second', max(event_ts), now()) AS \"data_lag_seconds\"\nFROM telemetry.raw_events\nWHERE event_ts >= (SELECT max(event_ts) FROM telemetry.raw_events) - INTERVAL 60 SECOND"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "FAULTED за период",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-audit"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-audit"
+          },
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT countIf(state = 'FAULTED') AS \"faulted\"\nFROM telemetry.raw_events\nWHERE $__timeFilter_ms(event_ts)"
+        }
+      ]
+    },
+    {
       "id": 1,
       "type": "stat",
       "title": "События за период",
@@ -35,7 +189,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 4,
         "x": 0,
         "y": 0
       },
@@ -80,8 +234,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 6,
+        "w": 4,
+        "x": 8,
         "y": 0
       },
       "options": {
@@ -125,7 +279,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 4,
         "x": 12,
         "y": 0
       },
@@ -171,8 +325,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 18,
+        "w": 4,
+        "x": 16,
         "y": 0
       },
       "options": {
