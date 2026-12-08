@@ -80,8 +80,8 @@ curl "http://localhost:8084/v1/stations?status=ACTIVE&size=2"
 
 | Код | Причина |
 |---|---|
-| `400` | Неизвестная гранулярность/метрика, неверный диапазон, превышен лимит |
-| `502` | ClickHouse недоступен или вернул ошибку |
+| `400` | Неизвестная гранулярность/метрика, неверный диапазон, некорректная дата, превышен лимит |
+| `502` | ClickHouse недоступен, таймаут или вернул ошибку |
 | `500` | Внутренняя ошибка сервиса |
 
 ## Read-only доступ
@@ -101,7 +101,9 @@ docker compose exec -T clickhouse clickhouse-client --user default --password ch
   < docker/clickhouse/init/002-audit-user.sql
 ```
 
-Пароль локального стенда — `audit`; в production задаётся через
+Пароль локального стенда — `audit`; init-скрипт создаёт пользователя с этим
+паролем. В production пароль нужно сменить отдельно
+(`ALTER USER audit IDENTIFIED BY ...`) и задать те же значения в
 `AUDIT_CLICKHOUSE_USER` / `AUDIT_CLICKHOUSE_PASSWORD`.
 
 ## Безопасность и лимиты
@@ -110,14 +112,18 @@ docker compose exec -T clickhouse clickhouse-client --user default --password ch
   `param_*`-параметры
 - метрики выбираются только из whitelist;
 - `max_execution_time` — 30 секунд, HTTP-таймаут — 30 секунд;
+- `wait_end_of_query=1`: ошибка ClickHouse после начала выполнения возвращается
+  со статусом non-200, а не как оборванный `200`;
 - экспорт ограничен `AUDIT_MAX_EXPORT_ROWS` (по умолчанию 1 000 000 строк);
+  при усечении последняя строка CSV содержит `# WARNING: export truncated ...`;
 - каждый запрос к `/v1/*` пишется в лог:
 
 ```text
 audit request method=GET path=/v1/aggregates query=... status=200 duration_ms=12 remote=...
 ```
 
-Аутентификация, роли и rate limit пока не включены: сервис внутренний.
+Аутентификация и rate limit по умолчанию выключены: сервис внутренний. Если задан
+`AUDIT_API_KEY`, все запросы к `/v1` требуют `X-API-Key` с этим значением.
 
 ## Проверка
 

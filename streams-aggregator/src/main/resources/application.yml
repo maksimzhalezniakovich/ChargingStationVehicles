@@ -26,9 +26,11 @@ streams:
   daily-topic: ${STREAMS_DAILY_TOPIC:telemetry.agg.daily}
   dedupe-retention: ${STREAMS_DEDUPE_RETENTION:24h}
   dedupe-window: ${STREAMS_DEDUPE_WINDOW:1h}
+  max-future-skew: ${STREAMS_MAX_FUTURE_SKEW:5m}
   window-size: ${STREAMS_WINDOW_SIZE:1h}
   grace: ${STREAMS_GRACE:1h}
   daily-grace: ${STREAMS_DAILY_GRACE:2h}
+  suppress-max-records: ${STREAMS_SUPPRESS_MAX_RECORDS:1000000}
   aggregate-partitions: ${STREAMS_AGGREGATE_PARTITIONS:12}
   hourly-retention: ${STREAMS_HOURLY_RETENTION:14d}
   daily-retention: ${STREAMS_DAILY_RETENTION:30d}

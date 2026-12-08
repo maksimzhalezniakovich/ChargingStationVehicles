@@ -19,7 +19,7 @@ services:
     hostname: kafka-1
     container_name: csv-kafka-ha-1
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
     environment:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       KAFKA_NODE_ID: 1
@@ -53,7 +53,7 @@ services:
     hostname: kafka-2
     container_name: csv-kafka-ha-2
     ports:
-      - "9094:9094"
+      - "127.0.0.1:9094:9094"
     environment:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       KAFKA_NODE_ID: 2
@@ -87,7 +87,7 @@ services:
     hostname: kafka-3
     container_name: csv-kafka-ha-3
     ports:
-      - "9096:9096"
+      - "127.0.0.1:9096:9096"
     environment:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       KAFKA_NODE_ID: 3
@@ -139,7 +139,7 @@ services:
     image: provectuslabs/kafka-ui:v0.7.2
     container_name: csv-kafka-ha-ui
     ports:
-      - "8090:8080"
+      - "127.0.0.1:8090:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: kafka-ha
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:29092,kafka-2:29092,kafka-3:29092

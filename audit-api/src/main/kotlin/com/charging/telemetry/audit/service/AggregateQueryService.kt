@@ -3,6 +3,7 @@ package com.charging.telemetry.audit.service
 import com.charging.telemetry.audit.api.AggregatesResponse
 import com.charging.telemetry.audit.clickhouse.ClickHouseQueryClient
 import com.charging.telemetry.audit.config.AuditProperties
+import com.charging.telemetry.audit.config.ClickHouseProperties
 import com.charging.telemetry.contracts.TelemetryJson
 import org.springframework.stereotype.Service
 import java.time.Duration
@@ -14,6 +15,7 @@ import java.time.ZoneOffset
 class AggregateQueryService(
     private val client: ClickHouseQueryClient,
     private val properties: AuditProperties,
+    private val clickHouse: ClickHouseProperties,
 ) {
     fun find(
         granularity: String?,
@@ -93,14 +95,15 @@ class AggregateQueryService(
                 from = range.first,
                 to = range.second,
                 format = "CSVWithNames",
-                limit = properties.maxExportRows,
+                limit = properties.maxExportRows + 1,
                 offset = 0,
             )
 
         return CsvExport(
             sql = sql,
             params = params,
-            filename = "aggregates-${parsedGranularity.apiName}-${range.first}.csv",
+            filename = "aggregates-${parsedGranularity.apiName}-${range.first.toString().replace(":", "")}.csv",
+            maxRows = properties.maxExportRows,
         )
     }
 
@@ -138,10 +141,14 @@ class AggregateQueryService(
         endOfDay: Boolean,
     ): Instant? =
         value?.let { raw ->
-            runCatching { Instant.parse(raw) }.getOrElse {
+            runCatching {
+                Instant.parse(raw)
+            }.recoverCatching {
                 val date = LocalDate.parse(raw)
                 val effective = if (endOfDay) date.plusDays(1) else date
                 effective.atStartOfDay(ZoneOffset.UTC).toInstant()
+            }.getOrElse {
+                throw IllegalArgumentException("Некорректная дата '$raw': ожидается ISO-8601 instant или дата")
             }
         }
 
@@ -197,7 +204,7 @@ class AggregateQueryService(
         val sql =
             buildString {
                 append("SELECT ${columns.joinToString(", ")}")
-                append(" FROM telemetry.${granularity.table} AS t FINAL")
+                append(" FROM ${clickHouse.database}.${granularity.table} AS t FINAL")
                 append(" WHERE ${conditions.joinToString(" AND ")}")
                 append(" ORDER BY t.${granularity.startColumn}, t.station_id, t.connector_id")
                 append(" LIMIT $limit OFFSET $offset")
@@ -232,10 +239,11 @@ class AggregateQueryService(
         val sql: String,
         val params: Map<String, String>,
         val filename: String,
+        val maxRows: Int,
     )
 
     private companion object {
-        val ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
+        val ID_PATTERN = Regex("[A-Za-z0-9._:-]{1,64}")
 
         val DEFAULT_METRICS =
             listOf(

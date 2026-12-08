@@ -16,13 +16,15 @@ import org.springframework.stereotype.Component
 /**
  * Пишет сырые события в `raw_events`.
  *
- * Дедупликация двойная: `event_id` внутри батча и `ReplacingMergeTree(event_id)`
- * в ClickHouse. Offset подтверждается только после успешной вставки.
+ * Дедупликация двойная: `event_id` внутри батча и `ReplacingMergeTree` по ключу
+ * `(station_id, event_ts, event_id)` в ClickHouse. Offset подтверждается только
+ * после успешной вставки.
  */
 @Component
 class RawEventListener(
     private val client: ClickHouseClient,
     private val auditWriter: IngestAuditWriter,
+    private val dlqPublisher: LoaderDlqPublisher,
     meterRegistry: MeterRegistry,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -36,8 +38,13 @@ class RawEventListener(
     ) {
         val rows =
             records
-                .mapNotNull { record -> parse(record.value()) }
-                .distinctBy { it.eventId }
+                .mapNotNull { record ->
+                    val row = parse(record.value())
+                    if (row == null) {
+                        dlqPublisher.publish(RAW_TABLE, record, "invalid_event")
+                    }
+                    row
+                }.distinctBy { it.eventId }
 
         try {
             if (rows.isNotEmpty()) {

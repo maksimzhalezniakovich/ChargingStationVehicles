@@ -37,9 +37,14 @@ ClickHouse — read side платформы. Сырые события живу�
 5. Пишет строку в `ingest_audit`.
 6. Только после этого подтверждает offset.
 
-При ошибке ClickHouse батч повторяется (10 попыток по секунде), offset
-не подтверждается. После рестарта запись будет перечитана; повторная вставка
-безопасна за счёт `ReplacingMergeTree`.
+При ошибке ClickHouse батч повторяется бесконечно (интервал 1 секунда), offset
+не подтверждается, пока вставка не удастся. Фиксированное число попыток в
+batch-listener привело бы к «Records discarded» и потере подтверждённых событий.
+Повторная вставка безопасна за счёт `ReplacingMergeTree`; постоянная ошибка
+строки останавливает партицию до исправления данных.
+
+Неразобранные записи (битый JSON/контракт) отправляются в `telemetry.dlq`
+с topic/partition/offset и не подтверждаются молча.
 
 Метрики:
 
@@ -63,9 +68,12 @@ SELECT station_id, connector_id,
        arrayDistinct(flatten(groupArray(session_ids))),
        toUInt64(toUnixTimestamp64Milli(now64(3)))
 FROM telemetry.agg_daily FINAL
-WHERE window_start >= now() - INTERVAL 35 DAY
+WHERE window_start >= toMonday(now() - INTERVAL 35 DAY)
 GROUP BY station_id, connector_id, period_start
 ```
+
+Граница lookback выравнивается по началу недели/месяца, иначе первый
+пересекающий её период считался бы частичным и навсегда заменял полную строку.
 
 Каждый запуск — полный снимок периода. `version` равен времени расчёта, поэтому
 более новый снимок заменяет старый, а повторный запуск не удваивает суммы.
@@ -75,6 +83,7 @@ GROUP BY station_id, connector_id, period_start
 
 | Переменная | По умолчанию |
 |---|---|
+| `CLICKHOUSE_DLQ_TOPIC` | `telemetry.dlq` |
 | `CLICKHOUSE_ROLLUPS_ENABLED` | `true` |
 | `CLICKHOUSE_WEEKLY_LOOKBACK_DAYS` | `35` |
 | `CLICKHOUSE_MONTHLY_LOOKBACK_DAYS` | `400` |

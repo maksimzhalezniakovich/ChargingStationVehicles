@@ -223,6 +223,8 @@ class AuditApiIntegrationTest {
             400,
             get("/v1/aggregates?granularity=hour&from=2026-01-01&to=2026-06-01").statusCode(),
         )
+        assertEquals(400, get("/v1/aggregates?from=not-a-date").statusCode())
+        assertEquals(400, get("/v1/aggregates?from=").statusCode())
     }
 
     @Test

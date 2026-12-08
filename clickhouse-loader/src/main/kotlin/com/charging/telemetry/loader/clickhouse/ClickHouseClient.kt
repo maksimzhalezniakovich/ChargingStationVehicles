@@ -58,8 +58,10 @@ class ClickHouseClient(
                 .timeout(properties.timeout)
                 .header("Content-Type", "text/plain; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
-        if (properties.password.isNotEmpty()) {
+        if (properties.username.isNotEmpty()) {
             requestBuilder.header("X-ClickHouse-User", properties.username)
+        }
+        if (properties.password.isNotEmpty()) {
             requestBuilder.header("X-ClickHouse-Key", properties.password)
         }
 

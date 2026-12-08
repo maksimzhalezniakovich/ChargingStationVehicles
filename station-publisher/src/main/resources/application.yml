@@ -18,6 +18,7 @@ publisher:
   profile: ${PUBLISHER_PROFILE:constant}
   fast-connector-ratio: ${PUBLISHER_FAST_CONNECTOR_RATIO:0.3}
   dlq-path: ${PUBLISHER_DLQ_PATH:data/publisher-dlq.jsonl}
+  dlq-max-bytes: ${PUBLISHER_DLQ_MAX_BYTES:268435456}
   connect-timeout: ${PUBLISHER_CONNECT_TIMEOUT:2s}
   request-timeout: ${PUBLISHER_REQUEST_TIMEOUT:5s}
   shutdown-drain-timeout: ${PUBLISHER_SHUTDOWN_DRAIN_TIMEOUT:10s}

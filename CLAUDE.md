@@ -67,13 +67,15 @@ Grafana — инфраструктурный контейнер, не Gradle-м�
 7. **CQRS.** Audit API и Grafana только читают. Запись через Audit API невозможна;
    Grafana подключается к ClickHouse под пользователем `audit` с `GRANT SELECT`.
    Дашборды провижинятся как код из `docker/grafana`, образ Grafana — в
-   `docker-compose.yml`.
+   `docker-compose.yml`. Если задан `AUDIT_API_KEY`, запросы к `/v1` требуют
+   `X-API-Key`; по умолчанию сервис открыт для локального стенда.
 8. **NGINX Ingress** завершает TLS. mTLS и клиентские сертификаты не используются.
 9. **Publisher — эмулятор, не production-станция.** Парк по умолчанию 1500 × 1,
    целевой поток 1500 rps. Локальный буфер **in-memory**: переживает недоступность
    ingress, но не перезапуск publisher'а. Постоянные `4xx` пишутся в DLQ-файл
    (`data/publisher-dlq.jsonl`) и не повторяются; `409` считается успехом.
    API-ключ передаётся в `X-API-Key` (по умолчанию `dev-station-key`).
+   DLQ-файл ограничен `publisher.dlq-max-bytes`; после лимита новые записи не пишутся.
 10. **Ingress подтверждает только после Kafka.** `202` возвращается после
     `acks=all`; своего outbox у ingress нет — Kafka durable inbox, publisher
     держит событие до `202`. Реестр в PostgreSQL читается через Caffeine-кэш
@@ -83,13 +85,16 @@ Grafana — инфраструктурный контейнер, не Gradle-м�
     Seed: 1500 станций × 1 коннектор через Flyway.
 11. **Streams: event time и окна.** `streams-aggregator` читает `telemetry.raw`,
     дедуплицирует по `event_id` в `WindowStore` (retention 24h), считает часовые
-    tumbling-окна (grace 1h) и суточные из часовых (grace 2h). Результат —
-    `telemetry.agg.hourly` и `telemetry.agg.daily`. Недельные и месячные роллапы —
-    в ClickHouse; прямой записи в CH из Streams нет. Состояние
-    восстанавливается из changelog-топиков.
+    tumbling-окна (grace 1h) и суточные из часовых (grace 2h). `event_ts` старше
+    `streams.max-future-skew` (5m) ограничивается, чтобы скачок времени не закрыл
+    окна. Результат — `telemetry.agg.hourly` и `telemetry.agg.daily`.
+    Недельные и месячные роллапы — в ClickHouse; прямой записи в CH из Streams нет.
+    Состояние восстанавливается из changelog-топиков.
 12. **ClickHouse-загрузчик.** `clickhouse-loader` читает raw и agg-топики батчами,
     вставляет через HTTP `JSONEachRow` и подтверждает offset только после успешной
-    вставки. Журнал батчей — `ingest_audit`. Недельные и месячные роллапы
+    вставки. При ошибке батч повторяется бесконечно, пока ClickHouse не
+    восстановится: фиксированное число попыток в batch-listener приводит к потере
+    батча. Журнал батчей — `ingest_audit`. Недельные и месячные роллапы
     пересчитываются из `agg_daily FINAL` полным снимком периода, а не MV-инкрементом.
 
 `docs/adr/` — источник истины по решениям. Если решение меняется, добавьте новый ADR,

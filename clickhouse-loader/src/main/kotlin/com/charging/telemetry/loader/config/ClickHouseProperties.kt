@@ -17,6 +17,7 @@ data class ClickHouseProperties(
         val rawTopic: String = "telemetry.raw",
         val hourlyTopic: String = "telemetry.agg.hourly",
         val dailyTopic: String = "telemetry.agg.daily",
+        val dlqTopic: String = "telemetry.dlq",
     )
 
     data class Rollups(

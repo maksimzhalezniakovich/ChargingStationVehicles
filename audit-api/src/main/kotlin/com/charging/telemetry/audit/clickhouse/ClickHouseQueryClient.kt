@@ -78,20 +78,32 @@ class ClickHouseQueryClient(
                 .header("Content-Type", "text/plain; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(sql, StandardCharsets.UTF_8))
                 .apply {
-                    if (properties.password.isNotEmpty()) {
+                    if (properties.username.isNotEmpty()) {
                         header("X-ClickHouse-User", properties.username)
+                    }
+                    if (properties.password.isNotEmpty()) {
                         header("X-ClickHouse-Key", properties.password)
                     }
                 }.build()
 
-        return httpClient.send(request, handler)
+        return try {
+            httpClient.send(request, handler)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw ClickHouseQueryException(0, "interrupted while waiting for ClickHouse")
+        } catch (e: java.io.IOException) {
+            throw ClickHouseQueryException(0, "ClickHouse transport error: ${e.message ?: e.javaClass.simpleName}")
+        }
     }
 
     private fun uri(params: Map<String, String>): URI {
         val query =
             buildMap {
                 put("database", properties.database)
-                put("max_execution_time", properties.maxExecutionTime.seconds.toString())
+                // wait_end_of_query гарантирует, что ошибка ClickHouse после начала
+                // выполнения вернёт non-200, а не оборванный ответ со статусом 200.
+                put("wait_end_of_query", "1")
+                put("max_execution_time", maxExecutionSeconds())
                 put("output_format_json_quote_64bit_integers", "0")
                 params.forEach { (key, value) -> put("param_$key", value) }
             }.entries.joinToString("&") { (key, value) ->
@@ -99,6 +111,13 @@ class ClickHouseQueryClient(
             }
         return URI.create("${properties.url.trimEnd('/')}/?$query")
     }
+
+    private fun maxExecutionSeconds(): String =
+        properties.maxExecutionTime
+            .toMillis()
+            .let { (it + 999) / 1000 }
+            .coerceAtLeast(1)
+            .toString()
 }
 
 class ClickHouseQueryException(

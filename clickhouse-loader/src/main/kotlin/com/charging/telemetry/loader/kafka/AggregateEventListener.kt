@@ -24,6 +24,7 @@ import org.springframework.stereotype.Component
 class AggregateEventListener(
     private val client: ClickHouseClient,
     private val auditWriter: IngestAuditWriter,
+    private val dlqPublisher: LoaderDlqPublisher,
     meterRegistry: MeterRegistry,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -55,8 +56,13 @@ class AggregateEventListener(
     ) {
         val rows =
             records
-                .mapNotNull { record -> parse(record.value()) }
-                .distinctBy { Triple(it.stationId, it.connectorId, it.windowStart) }
+                .mapNotNull { record ->
+                    val row = parse(record.value())
+                    if (row == null) {
+                        dlqPublisher.publish(table, record, "invalid_aggregate")
+                    }
+                    row
+                }.distinctBy { Triple(it.stationId, it.connectorId, it.windowStart) }
 
         try {
             if (rows.isNotEmpty()) {

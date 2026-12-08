@@ -22,8 +22,9 @@ class ClickHouseSchemaTest {
 
     @BeforeEach
     fun setUp() {
-        client = ClickHouseClient(properties())
-        ClickHouseSchemaInitializer(client).statements().forEach(client::execute)
+        val properties = properties()
+        client = ClickHouseClient(properties)
+        ClickHouseSchemaInitializer(client, properties).statements().forEach(client::execute)
     }
 
     @Test

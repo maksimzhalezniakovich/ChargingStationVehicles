@@ -8,18 +8,20 @@ import org.springframework.util.backoff.FixedBackOff
 @Configuration
 class KafkaConfiguration {
     /**
-     * Повторяет неудачную вставку, но не подтверждает offset после исчерпания
-     * попыток: батч будет перечитан после рестарта, а дедупликация не даст
-     * продублировать строки.
+     * Повторяет неудачную вставку бесконечно, пока ClickHouse не восстановится.
+     *
+     * Нельзя останавливаться после фиксированного числа попыток: batch-listener
+     * без recoverer'а выбрасывает батч («Records discarded») и не делает seek,
+     * а следующий успешный батч коммитит более высокий offset — подтверждённые
+     * события теряются. Бесконечный retry сохраняет позицию до восстановления.
      */
     @Bean
     fun commonErrorHandler(): DefaultErrorHandler =
-        DefaultErrorHandler(FixedBackOff(RETRY_INTERVAL_MS, MAX_RETRIES)).apply {
+        DefaultErrorHandler(FixedBackOff(RETRY_INTERVAL_MS, FixedBackOff.UNLIMITED_ATTEMPTS)).apply {
             setAckAfterHandle(false)
         }
 
     private companion object {
         const val RETRY_INTERVAL_MS = 1_000L
-        const val MAX_RETRIES = 10L
     }
 }

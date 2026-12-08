@@ -106,7 +106,11 @@ class LoaderIntegrationTest {
                     .filterNot { it in existing }
                     .map { NewTopic(it, 1, 1) }
             if (missing.isNotEmpty()) {
-                admin.createTopics(missing).all().get(30, TimeUnit.SECONDS)
+                try {
+                    admin.createTopics(missing).all().get(30, TimeUnit.SECONDS)
+                } catch (e: java.util.concurrent.ExecutionException) {
+                    if (e.cause !is org.apache.kafka.common.errors.TopicExistsException) throw e
+                }
             }
         }
     }
