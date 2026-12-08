@@ -60,6 +60,7 @@ docker compose up -d
 | PostgreSQL | `localhost:5432`, БД `charging`, пользователь `charging` |
 | ClickHouse HTTP | http://localhost:8123, `default` / `charging` |
 | ClickHouse native | `localhost:9000` |
+| Grafana | http://localhost:3000, `admin` / `admin` |
 
 Пароли и переменные для запуска сервисов вне Compose — в [.env.example](.env.example).
 
@@ -273,6 +274,32 @@ curl.exe -u default:charging "http://localhost:8123/?query=SELECT%20count()%20FR
 
 Подробно: [docs/operations/clickhouse.md](docs/operations/clickhouse.md).
 
+## Grafana
+
+Дашборды аудита поверх ClickHouse. Grafana поднимается вместе с остальным стендом
+и читает `agg_daily` под пользователем `audit` с единственным правом `GRANT SELECT`.
+
+```bash
+docker compose up -d grafana
+# http://localhost:3000, admin / admin
+```
+
+Дашборды провижинятся как код из `docker/grafana/dashboards`:
+
+| Дашборд | Содержимое |
+|---|---|
+| `audit-overview` | события, энергия, сессии и топ станций за период |
+| `audit-station` | детализация по станции и коннекторам |
+
+Источник данных и дашборды описаны в `docker/grafana/provisioning`. Плагин
+`grafana-clickhouse-datasource` устанавливается при первом старте контейнера,
+поэтому нужен доступ в интернет.
+
+Аутентификация Grafana локальная (`admin` / `admin`); для production нужны
+свой пароль, TLS и отключение анонимного доступа.
+
+Подробно: [docs/operations/grafana.md](docs/operations/grafana.md).
+
 ## Логи потока
 
 Раз в 5 секунд publisher и ingress пишут фактический throughput в лог:
@@ -301,6 +328,8 @@ publisher отправляет быстрее, чем ingress успевает �
 | 7 | [#29 — Audit API: read-only endpoint и BI](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/29) |
 
 Деплой и Kubernetes отложены: задача #30 закрыта как `deferred`.
+Дашборды Grafana ведутся отдельной задачей
+[#43](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/43).
 
 ## Разработка
 

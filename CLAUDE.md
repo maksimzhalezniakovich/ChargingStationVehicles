@@ -36,6 +36,9 @@
 | `clickhouse-loader` | Загрузка raw и агрегатов из Kafka в ClickHouse | 8085 |
 | `audit-api` | Read-only REST/CSV поверх ClickHouse | 8084 |
 
+Grafana — инфраструктурный контейнер, не Gradle-модуль: дашборды и datasource
+лежат в `docker/grafana`, порт 3000. Grafana читает ClickHouse под `audit`.
+
 Правила зависимостей:
 
 - `contracts` не зависит от сервисов.
@@ -61,7 +64,10 @@
 6. **ClickHouse — read side.** `raw_events` — 7 дней, `agg_hourly`/`agg_daily`/
    `agg_weekly`/`agg_monthly` — 3 года, идемпотентная запись через
    `ReplacingMergeTree(version)`. Схема — `clickhouse-loader/src/main/resources/schema/clickhouse.sql`.
-7. **CQRS.** Audit API только читает. Запись через Audit API невозможна.
+7. **CQRS.** Audit API и Grafana только читают. Запись через Audit API невозможна;
+   Grafana подключается к ClickHouse под пользователем `audit` с `GRANT SELECT`.
+   Дашборды провижинятся как код из `docker/grafana`, образ Grafana — в
+   `docker-compose.yml`.
 8. **NGINX Ingress** завершает TLS. mTLS и клиентские сертификаты не используются.
 9. **Publisher — эмулятор, не production-станция.** Парк по умолчанию 1500 × 1,
    целевой поток 1500 rps. Локальный буфер **in-memory**: переживает недоступность
@@ -163,6 +169,7 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 
 - `docs/operations/kafka.md` — топики, retention, HA-стенд и метрики Kafka.
 - `docs/operations/clickhouse.md` — схема, TTL, загрузчик, роллапы и сверка.
+- `docs/operations/grafana.md` — дашборды, datasource, read-only доступ и диагностика.
 - `docs/development/git-workflow.md` — процесс веток, коммитов и merge.
 - `docs/adr/README.md` — индекс ADR.
 - `docs/architecture/report.html` — отчёт для защиты архитектуры.
