@@ -12,11 +12,11 @@ spring:
       properties:
         default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
         default.value.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
-        num.stream.threads: ${STREAMS_THREADS:1}
+        num.stream.threads: ${STREAMS_THREADS:4}
         replication.factor: ${STREAMS_REPLICATION_FACTOR:1}
         state.dir: ${STREAMS_STATE_DIR:data/streams-state}
         processing.guarantee: ${STREAMS_PROCESSING_GUARANTEE:at_least_once}
-        commit.interval.ms: ${STREAMS_COMMIT_INTERVAL_MS:1000}
+        commit.interval.ms: ${STREAMS_COMMIT_INTERVAL_MS:5000}
         statestore.cache.max.bytes: ${STREAMS_CACHE_BYTES:10485760}
         auto.offset.reset: earliest
 
