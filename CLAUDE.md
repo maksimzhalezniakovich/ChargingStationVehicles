@@ -116,6 +116,7 @@ docker compose -f docker-compose.kafka-ha.yml up -d  # 3-брокерный Kafk
 ./gradlew :streams-aggregator:test   # TopologyTestDriver + Testcontainers (restart)
 ./gradlew :clickhouse-loader:bootRun
 ./gradlew :clickhouse-loader:test    # Testcontainers: ClickHouse + Kafka
+./gradlew :audit-api:test            # Testcontainers: ClickHouse + PostgreSQL
 
 # Нагрузочная проверка publisher'а против mock-ingress (не входит в обычный CI)
 PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLoadTest*"
@@ -162,6 +163,8 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
   Testcontainers — для восстановления состояния из changelog после рестарта.
 - ClickHouse: Testcontainers — TTL, дедупликация `ReplacingMergeTree`,
   роллапы из daily, загрузка raw и агрегатов из Kafka.
+- Audit API: Testcontainers ClickHouse + PostgreSQL — фильтры, пагинация, CSV,
+  справочник станций, OpenAPI и невозможность записи под пользователем `audit`.
 - Интеграционные тесты с Kafka/PostgreSQL/ClickHouse: Testcontainers.
 - Нагрузочные проверки — отдельная отложенная задача.
 
