@@ -276,8 +276,9 @@ curl.exe -u default:charging "http://localhost:8123/?query=SELECT%20count()%20FR
 
 ## Grafana
 
-Дашборды аудита поверх ClickHouse. Grafana поднимается вместе с остальным стендом
-и читает `agg_daily` под пользователем `audit` с единственным правом `GRANT SELECT`.
+Дашборды аудита и оперативный обзор поверх ClickHouse. Grafana поднимается вместе
+с остальным стендом и читает ClickHouse под пользователем `audit`
+с единственным правом `GRANT SELECT`.
 
 ```bash
 docker compose up -d grafana
@@ -288,8 +289,13 @@ docker compose up -d grafana
 
 | Дашборд | Содержимое |
 |---|---|
-| `audit-overview` | события, энергия, сессии и топ станций за период |
-| `audit-station` | детализация по станции и коннекторам |
+| `audit-overview` | события, энергия, сессии и топ станций за период (агрегаты `agg_daily`, `FINAL`) |
+| `audit-station` | детализация по станции и коннекторам (агрегаты `agg_daily`, `FINAL`) |
+| `audit-live` | оперативный обзор `raw_events`: события по минутам, мощность, температура, состояния, последние события |
+
+`audit-live` обновляется каждые 30 секунд и читает `raw_events` **без** `FINAL`
+ради скорости — это оперативный обзор, возможны редкие дубликаты доставки.
+Аудиторские цифры — только в `audit-overview`/`audit-station` и Audit API.
 
 Источник данных и дашборды описаны в `docker/grafana/provisioning`. Плагин
 `grafana-clickhouse-datasource` устанавливается при первом старте контейнера,
@@ -299,6 +305,7 @@ docker compose up -d grafana
 свой пароль, TLS и отключение анонимного доступа.
 
 Подробно: [docs/operations/grafana.md](docs/operations/grafana.md).
+
 ## Audit API
 
 Read-only сервис на порту 8084.
@@ -353,7 +360,9 @@ publisher отправляет быстрее, чем ingress успевает �
 
 Деплой и Kubernetes отложены: задача #30 закрыта как `deferred`.
 Дашборды Grafana ведутся отдельной задачей
-[#43](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/43).
+[#43](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/43),
+оперативный Live-дашборд — задачей
+[#45](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/45).
 
 ## Разработка
 

@@ -18,6 +18,13 @@
       "type": "link",
       "icon": "dashboard",
       "targetBlank": false
+    },
+    {
+      "title": "Audit live",
+      "url": "/d/audit-live",
+      "type": "link",
+      "icon": "dashboard",
+      "targetBlank": false
     }
   ],
   "templating": {
