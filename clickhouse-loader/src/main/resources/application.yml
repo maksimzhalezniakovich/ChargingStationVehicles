@@ -13,6 +13,9 @@ spring:
       max-poll-records: ${CLICKHOUSE_LOADER_MAX_POLL_RECORDS:2000}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
     listener:
       type: batch
       ack-mode: manual
@@ -28,6 +31,7 @@ clickhouse:
     raw-topic: ${CLICKHOUSE_RAW_TOPIC:telemetry.raw}
     hourly-topic: ${CLICKHOUSE_HOURLY_TOPIC:telemetry.agg.hourly}
     daily-topic: ${CLICKHOUSE_DAILY_TOPIC:telemetry.agg.daily}
+    dlq-topic: ${CLICKHOUSE_DLQ_TOPIC:telemetry.dlq}
   rollups:
     enabled: ${CLICKHOUSE_ROLLUPS_ENABLED:true}
     weekly-lookback-days: ${CLICKHOUSE_WEEKLY_LOOKBACK_DAYS:35}

@@ -24,6 +24,7 @@ import org.springframework.stereotype.Component
 class AggregateEventListener(
     private val client: ClickHouseClient,
     private val auditWriter: IngestAuditWriter,
+    private val dlqPublisher: LoaderDlqPublisher,
     meterRegistry: MeterRegistry,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -55,20 +56,27 @@ class AggregateEventListener(
     ) {
         val rows =
             records
-                .mapNotNull { record -> parse(record.value()) }
-                .distinctBy { Triple(it.stationId, it.connectorId, it.windowStart) }
+                .mapNotNull { record ->
+                    val row = parse(record.value())
+                    if (row == null) {
+                        dlqPublisher.publish(table, record, "invalid_aggregate")
+                    }
+                    row?.let { PartitionedRow(record.partition(), it) }
+                }.distinctBy { Triple(it.row.stationId, it.row.connectorId, it.row.windowStart) }
+
+        val insertedByPartition = rows.groupingBy { it.partition }.eachCount().mapValues { it.value.toLong() }
 
         try {
             if (rows.isNotEmpty()) {
-                client.insert(table, rows.map(TelemetryJson::toJson))
+                client.insert(table, rows.map { TelemetryJson.toJson(it.row) })
                 insertedRows.increment(rows.size.toDouble())
             }
         } catch (e: Exception) {
-            auditWriter.record(table, records, 0, e.message)
+            auditWriter.record(table, records, emptyMap(), e.message)
             throw e
         }
 
-        auditWriter.record(table, records, rows.size, null)
+        auditWriter.record(table, records, insertedByPartition, null)
         acknowledgment.acknowledge()
     }
 

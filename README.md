@@ -63,6 +63,22 @@ docker compose up -d
 | Grafana | http://localhost:3000, `admin` / `admin` |
 
 Пароли и переменные для запуска сервисов вне Compose — в [.env.example](.env.example).
+Docker Compose читает `.env` автоматически, а Spring Boot — нет. Для `bootRun`
+из терминала экспортируйте переменные заранее:
+
+```bash
+# bash
+set -a; . ./.env; set +a
+```
+
+```powershell
+# PowerShell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([^#=]+)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), 'Process')
+    }
+}
+```
 
 ## Контракт события
 
@@ -91,6 +107,7 @@ docker compose up -d
 | `publisher.sender-threads` | `200` | Виртуальные потоки отправки; с запасом под Kafka-ack latency |
 | `publisher.api-key` | `dev-station-key` | API-ключ для заголовка `X-API-Key` |
 | `publisher.dlq-path` | `data/publisher-dlq.jsonl` | Файл для постоянных ошибок |
+| `publisher.dlq-max-bytes` | `268435456` | Предохранитель от DLQ-шторма; после лимита новые записи не пишутся |
 | `publisher.retry.*` | `200ms…30s`, jitter `0.2` | Exponential backoff |
 
 Поведение:
@@ -149,6 +166,7 @@ curl -i -X POST http://localhost:8082/v1/telemetry \
 
 Реестр создаётся Flyway при старте: 1500 станций `ST-000001…ST-001500`,
 по одному коннектору `CCS-01`, оператор `demo` и ключ `dev-station-key`.
+Для production задайте `DEMO_SEED_KEY=false` — миграция V3 удалит демо-ключ.
 Кэш реестра — Caffeine, TTL 60 секунд; PostgreSQL не участвует в горячем пути события.
 Rate limit — 10 rps на станцию (настраивается).
 
@@ -215,6 +233,8 @@ telemetry.raw → dedupe(event_id, 24h) → keyBy(station_id, connector_id)
 - `suppress(untilWindowCloses)` отдаёт одно финальное значение на окно.
 - Уникальные сессии хранятся множеством и объединяются при роллапе, поэтому
   суточный `session_count` точен.
+- Суточный агрегат появляется около 04:00 UTC следующих суток: daily получает
+  вход только после закрытия часовых окон и требует трафика после полуночи.
 - Недельные и месячные агрегаты считаются в ClickHouse из суточных (задача #6).
 - Состояние восстанавливается из changelog-топиков после рестарта.
 
@@ -226,10 +246,12 @@ telemetry.raw → dedupe(event_id, 24h) → keyBy(station_id, connector_id)
 | `spring.kafka.streams.application-id` | `streams-aggregator` | Consumer group |
 | `STREAMS_THREADS` | `4` | Потоков Streams; не больше числа партиций (12) и ядер |
 | `STREAMS_COMMIT_INTERVAL_MS` | `5000` | Интервал коммита offset'ов |
+| `streams.max-future-skew` | `5m` | Максимальное опережение `event_ts`; защита от скачка stream time |
 | `streams.dedupe-retention` | `24h` | Горизонт дедупликации |
 | `streams.window-size` | `1h` | Часовое окно |
 | `streams.grace` | `1h` | Grace часового окна |
 | `streams.daily-grace` | `2h` | Grace суточного окна |
+| `streams.suppress-max-records` | `1000000` | Верхняя граница suppress-буфера |
 | `streams.aggregate-partitions` | `12` | Партиции agg-топиков |
 | `streams.state-dir` | `data/streams-state` | Локальное состояние RocksDB |
 
@@ -335,6 +357,8 @@ curl -o aggregates.csv "http://localhost:8084/v1/aggregates/export.csv?granulari
 write-endpoint'ов нет. Каждый запрос к `/v1/*` пишется в лог доступа.
 
 Аутентификация и rate limit пока не включены — сервис считается внутренним.
+Опционально можно задать `AUDIT_API_KEY`: тогда все запросы к `/v1` требуют
+заголовок `X-API-Key` с этим значением.
 
 Подробно: [docs/operations/audit-api.md](docs/operations/audit-api.md).
 
@@ -384,5 +408,5 @@ publisher отправляет быстрее, чем ingress успевает �
 
 - [Git workflow](docs/development/git-workflow.md)
 - [ADR — архитектурные решения](docs/adr/README.md)
-- [Архитектурный отчёт](docs/architecture/report.html)
+- [Архитектурный отчёт](docs/architecture/report.html) — v3.0; упоминает Flink, актуальное решение — Kafka Streams (ADR-0004)
 - [Пример события](docs/examples/telemetry-event.json)

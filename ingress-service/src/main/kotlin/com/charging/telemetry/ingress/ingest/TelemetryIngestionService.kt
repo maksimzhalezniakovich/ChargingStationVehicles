@@ -50,7 +50,11 @@ class TelemetryIngestionService(
 
         val stationId = tree.text("station_id")
         val connectorId = tree.text("connector_id")
-        if (stationId == null || connectorId == null) {
+        if (stationId == null ||
+            connectorId == null ||
+            !ID_PATTERN.matches(stationId) ||
+            !ID_PATTERN.matches(connectorId)
+        ) {
             val errors = TelemetryContract.validateJson(rawBody)
             dlq(
                 rawBody,
@@ -65,6 +69,10 @@ class TelemetryIngestionService(
             )
         }
 
+        if (!registryService.authorize(key, stationId, connectorId)) {
+            return rejected(HttpStatus.FORBIDDEN, "forbidden", "station or connector is not allowed")
+        }
+
         if (!rateLimiter.tryAcquire(stationId)) {
             metrics.rateLimited.increment()
             return error(
@@ -73,10 +81,6 @@ class TelemetryIngestionService(
                 "rate limit exceeded for station $stationId",
                 retryAfter = "1",
             )
-        }
-
-        if (!registryService.authorize(key, stationId, connectorId)) {
-            return rejected(HttpStatus.FORBIDDEN, "forbidden", "station or connector is not allowed")
         }
 
         val validationErrors = TelemetryContract.validateJson(rawBody)
@@ -96,6 +100,20 @@ class TelemetryIngestionService(
                 dlq(rawBody, stationId, "invalid_event", listOf("cannot deserialize event"))
                 return rejected(HttpStatus.BAD_REQUEST, "invalid_event", "cannot deserialize event")
             }
+
+        if (event.schemaVersion != TelemetryEvent.SCHEMA_VERSION) {
+            dlq(
+                rawBody,
+                stationId,
+                "schema",
+                listOf("unsupported schema_version ${event.schemaVersion}"),
+            )
+            return rejected(
+                HttpStatus.BAD_REQUEST,
+                "schema_validation_failed",
+                "unsupported schema_version ${event.schemaVersion}",
+            )
+        }
 
         val enriched =
             event.copy(
@@ -171,5 +189,6 @@ class TelemetryIngestionService(
 
     private companion object {
         private const val MAX_REPORTED_ERRORS = 5
+        private val ID_PATTERN = Regex("[A-Za-z0-9._:-]{1,64}")
     }
 }

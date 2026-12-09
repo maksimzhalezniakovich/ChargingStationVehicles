@@ -89,7 +89,9 @@ data class AggregateRow(
                 energyKwhSum = record.energyKwhSum,
                 fastChargeCount = record.fastChargeCount,
                 sessionIds = record.sessionIds,
-                version = record.windowEnd.toEpochMilli(),
+                // Время вставки, а не конец окна: исправляющий replay с тем же
+                // ключом должен получить новую версию и заменить старую строку.
+                version = Instant.now().toEpochMilli(),
             )
     }
 }

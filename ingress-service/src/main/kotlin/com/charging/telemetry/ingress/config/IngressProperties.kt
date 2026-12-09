@@ -41,7 +41,13 @@ data class IngressProperties(
         val dlqRetention: Duration = Duration.ofDays(14),
         @field:NotBlank
         val compressionType: String = "zstd",
-    )
+    ) {
+        init {
+            require(replicationFactor >= minInSyncReplicas) {
+                "replication-factor ($replicationFactor) должен быть не меньше min-insync-replicas ($minInSyncReplicas)"
+            }
+        }
+    }
 
     data class Monitoring(
         val interval: Duration = Duration.ofSeconds(30),

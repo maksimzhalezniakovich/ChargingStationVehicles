@@ -233,6 +233,34 @@ class IngressIntegrationTest {
         assertEquals(413, response.statusCode())
     }
 
+    @Test
+    fun `oversized chunked body returns 413`() {
+        val body = "a".repeat(70_000).toByteArray()
+        val request =
+            HttpRequest
+                .newBuilder(URI.create("http://localhost:$port/v1/telemetry"))
+                .header("Content-Type", "application/json")
+                .header("X-API-Key", "dev-station-key")
+                .POST(HttpRequest.BodyPublishers.ofInputStream { body.inputStream() })
+                .build()
+
+        val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+
+        assertEquals(413, response.statusCode())
+    }
+
+    @Test
+    fun `unsupported schema version is rejected`() {
+        val body =
+            TelemetryJson
+                .toJson(event(stationId = "ST-000021"))
+                .replace("\"schema_version\":1", "\"schema_version\":2")
+
+        val response = post(body)
+
+        assertEquals(400, response.statusCode())
+    }
+
     private fun post(
         body: String,
         apiKey: String? = "dev-station-key",

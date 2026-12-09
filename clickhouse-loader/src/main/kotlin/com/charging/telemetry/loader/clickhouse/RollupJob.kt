@@ -34,7 +34,7 @@ class RollupJob(
 
     internal fun weeklySql(lookbackDays: Int): String =
         """
-        INSERT INTO telemetry.agg_weekly
+        INSERT INTO ${properties.database}.agg_weekly
         SELECT
             station_id,
             connector_id,
@@ -52,14 +52,14 @@ class RollupJob(
             sum(fast_charge_count),
             arrayDistinct(flatten(groupArray(session_ids))),
             toUInt64(toUnixTimestamp64Milli(now64(3)))
-        FROM telemetry.agg_daily FINAL
-        WHERE window_start >= now() - INTERVAL $lookbackDays DAY
+        FROM ${properties.database}.agg_daily FINAL
+        WHERE window_start >= toMonday(now() - INTERVAL $lookbackDays DAY)
         GROUP BY station_id, connector_id, period_start
         """.trimIndent()
 
     internal fun monthlySql(lookbackDays: Int): String =
         """
-        INSERT INTO telemetry.agg_monthly
+        INSERT INTO ${properties.database}.agg_monthly
         SELECT
             station_id,
             connector_id,
@@ -77,8 +77,8 @@ class RollupJob(
             sum(fast_charge_count),
             arrayDistinct(flatten(groupArray(session_ids))),
             toUInt64(toUnixTimestamp64Milli(now64(3)))
-        FROM telemetry.agg_daily FINAL
-        WHERE window_start >= now() - INTERVAL $lookbackDays DAY
+        FROM ${properties.database}.agg_daily FINAL
+        WHERE window_start >= toStartOfMonth(now() - INTERVAL $lookbackDays DAY)
         GROUP BY station_id, connector_id, period_start
         """.trimIndent()
 }

@@ -16,8 +16,13 @@ data class StreamsProperties(
     val dailyTopic: String = "telemetry.agg.daily",
     /** Сколько хранить event_id для дедупликации. */
     val dedupeRetention: Duration = Duration.ofHours(24),
-    /** Размер окна window store дедупликации (влияет только на раскладку состояния). */
+    /**
+     * Размер бакета ключа дедупликации: ключ — (event_id, floor(event_ts, dedupeWindow)).
+     * Влияет и на раскладку состояния, и на то, в каком окне ищется дубликат.
+     */
     val dedupeWindow: Duration = Duration.ofHours(1),
+    /** Насколько event_ts может опережать текущее время; защита от скачка stream time. */
+    val maxFutureSkew: Duration = Duration.ofMinutes(5),
     /** Размер tumbling-окна часового агрегата. */
     val windowSize: Duration = Duration.ofHours(1),
     /** Насколько окно остаётся открытым для поздних событий. */
@@ -27,6 +32,8 @@ data class StreamsProperties(
      * иначе последний час суток не успеет попасть в роллап.
      */
     val dailyGrace: Duration = grace.plus(Duration.ofHours(1)),
+    /** Максимум записей в suppress-буфере: ограничивает память при остановке потока. */
+    val suppressMaxRecords: Long = 1_000_000,
     val aggregatePartitions: Int = 12,
     val hourlyRetention: Duration = Duration.ofDays(14),
     val dailyRetention: Duration = Duration.ofDays(30),

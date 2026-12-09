@@ -30,8 +30,8 @@ class SimulatedStation(
     ): TelemetryMetrics {
         val voltageV = nominalVoltage() * random.nextDouble(0.98, 1.02)
         var powerForEventKw = 0.0
+        var energyForEventKwh: Double? = null
         var finishedSessionId: String? = null
-        var finishedEnergyKwh: Double? = null
         var fastChargeDelta: Int? = null
 
         when (state) {
@@ -55,13 +55,14 @@ class SimulatedStation(
 
             ConnectorState.CHARGING -> {
                 powerForEventKw = targetPowerKw * random.nextDouble(0.9, 1.0)
-                energyKwh += powerForEventKw * tickSeconds / 3600.0
+                val deltaKwh = powerForEventKw * tickSeconds / 3600.0
+                energyKwh += deltaKwh
+                energyForEventKwh = deltaKwh
                 val targetTemperature = (35.0 + powerForEventKw / 4.0).coerceAtMost(65.0)
                 temperatureC = smooth(temperatureC, targetTemperature, 0.05)
 
                 if (random.nextDouble() < STOP_PROBABILITY) {
                     finishedSessionId = sessionId
-                    finishedEnergyKwh = energyKwh
                     if (fastConnector) {
                         fastChargeDelta = 1
                     }
@@ -99,7 +100,7 @@ class SimulatedStation(
                     currentA = round2(currentA),
                     powerKw = round2(powerForEventKw),
                     temperatureC = round2(temperatureC),
-                    energyKwh = round3(energyKwh),
+                    energyKwh = energyForEventKwh?.let(::round3),
                     state = ConnectorState.CHARGING,
                     sessionId = sessionId,
                 )
@@ -110,7 +111,6 @@ class SimulatedStation(
                     currentA = 0.0,
                     powerKw = 0.0,
                     temperatureC = round2(temperatureC),
-                    energyKwh = finishedEnergyKwh?.let(::round3),
                     state = ConnectorState.AVAILABLE,
                     sessionId = finishedSessionId,
                     fastChargeCount = fastChargeDelta,

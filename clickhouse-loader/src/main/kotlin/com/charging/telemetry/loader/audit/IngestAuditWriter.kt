@@ -11,6 +11,10 @@ import java.time.Instant
 /**
  * Пишет журнал батчей в `ingest_audit`.
  *
+ * `inserted_rows` считается по каждой партиции отдельно: батч может содержать
+ * записи из нескольких партиций, и одна и та же сумма в каждой строке журнала
+ * завышала бы итог при сверке с Kafka.
+ *
  * Аудит вспомогательный: если ClickHouse недоступен, ошибка аудита не должна
  * маскировать основную ошибку вставки. Поэтому запись аудита не пробрасывается.
  */
@@ -23,7 +27,7 @@ class IngestAuditWriter(
     fun record(
         topic: String,
         records: List<ConsumerRecord<String, String>>,
-        insertedRows: Int,
+        insertedRowsByPartition: Map<Int, Long>,
         error: String?,
     ) {
         if (records.isEmpty()) return
@@ -39,7 +43,7 @@ class IngestAuditWriter(
                         partition = partition,
                         lastOffset = batch.maxOf { it.offset() },
                         batchRows = batch.size.toLong(),
-                        insertedRows = insertedRows.toLong(),
+                        insertedRows = insertedRowsByPartition[partition] ?: 0L,
                         status = if (error == null) STATUS_OK else STATUS_FAILED,
                         error = error?.take(MAX_ERROR_LENGTH),
                         recordedAt = recordedAt,

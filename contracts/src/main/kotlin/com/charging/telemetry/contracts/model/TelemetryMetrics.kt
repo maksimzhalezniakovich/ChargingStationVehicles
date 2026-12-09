@@ -12,7 +12,7 @@ data class TelemetryMetrics(
     val powerKw: Double? = null,
     /** Температура батареи или коннектора, °C. */
     val temperatureC: Double? = null,
-    /** Переданная энергия за сессию, кВт·ч. */
+    /** Переданная энергия за интервал между событиями, кВт·ч (не кумулятив сессии). */
     val energyKwh: Double? = null,
     val state: ConnectorState? = null,
     val sessionId: String? = null,

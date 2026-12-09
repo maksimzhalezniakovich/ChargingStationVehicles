@@ -62,7 +62,7 @@ class TelemetryTopology(
                 properties.rawTopic,
                 Consumed
                     .with(Serdes.String(), Serdes.String())
-                    .withTimestampExtractor(TelemetryTimestampExtractor()),
+                    .withTimestampExtractor(TelemetryTimestampExtractor(properties.maxFutureSkew.toMillis())),
             )
 
         val deduped: KStream<String, TelemetryEvent> =
@@ -95,8 +95,11 @@ class TelemetryTopology(
                         .withValueSerde(StreamsSerdes.aggregateMetrics),
                 ).suppress(
                     Suppressed
-                        .untilWindowCloses(Suppressed.BufferConfig.unbounded())
-                        .withName("hourly-suppress"),
+                        .untilWindowCloses(
+                            Suppressed.BufferConfig
+                                .unbounded()
+                                .withMaxRecords(properties.suppressMaxRecords),
+                        ).withName("hourly-suppress"),
                 )
 
         hourly
@@ -120,8 +123,11 @@ class TelemetryTopology(
                         .withValueSerde(StreamsSerdes.aggregateMetrics),
                 ).suppress(
                     Suppressed
-                        .untilWindowCloses(Suppressed.BufferConfig.unbounded())
-                        .withName("daily-suppress"),
+                        .untilWindowCloses(
+                            Suppressed.BufferConfig
+                                .unbounded()
+                                .withMaxRecords(properties.suppressMaxRecords),
+                        ).withName("daily-suppress"),
                 )
 
         daily

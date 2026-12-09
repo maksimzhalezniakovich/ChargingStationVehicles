@@ -2,6 +2,7 @@ package com.charging.telemetry.publisher.simulation
 
 import com.charging.telemetry.contracts.model.TelemetryEvent
 import java.time.Clock
+import java.util.Locale
 import java.util.Random
 import java.util.UUID
 
@@ -20,8 +21,8 @@ class FleetSimulator(
                 for (connectorNumber in 1..connectorsPerStation) {
                     add(
                         SimulatedStation(
-                            stationId = "ST-%06d".format(stationNumber),
-                            connectorId = "CCS-%02d".format(connectorNumber),
+                            stationId = String.format(Locale.ROOT, "ST-%06d", stationNumber),
+                            connectorId = String.format(Locale.ROOT, "CCS-%02d", connectorNumber),
                             fastConnector = random.nextDouble() < fastConnectorRatio,
                             random = random,
                         ),

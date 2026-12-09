@@ -26,17 +26,17 @@ class TelemetrySender(
     private val uri: URI = URI.create(properties.ingressUrl.trimEnd('/') + TELEMETRY_PATH)
 
     fun send(event: TelemetryEvent): SendResult {
-        val request =
-            HttpRequest
-                .newBuilder(uri)
-                .timeout(properties.requestTimeout)
-                .header("Content-Type", "application/json")
-                .header(API_KEY_HEADER, properties.apiKey)
-                .POST(HttpRequest.BodyPublishers.ofString(TelemetryJson.toJson(event)))
-                .build()
-
         val startedAt = System.nanoTime()
         return try {
+            val request =
+                HttpRequest
+                    .newBuilder(uri)
+                    .timeout(properties.requestTimeout)
+                    .header("Content-Type", "application/json")
+                    .header(API_KEY_HEADER, properties.apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(TelemetryJson.toJson(event)))
+                    .build()
+
             val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
             classify(response)
         } catch (_: InterruptedException) {
@@ -44,6 +44,8 @@ class TelemetrySender(
             SendResult.Retryable(null, "interrupted")
         } catch (e: IOException) {
             SendResult.Retryable(null, e.message ?: e.javaClass.simpleName)
+        } catch (e: RuntimeException) {
+            SendResult.Retryable(null, "cannot build request: ${e.message ?: e.javaClass.simpleName}")
         } finally {
             metrics.sendTimer.record(System.nanoTime() - startedAt, TimeUnit.NANOSECONDS)
         }
@@ -69,14 +71,17 @@ class TelemetrySender(
                 .orElse(null)
                 ?.trim() ?: return null
         value.toLongOrNull()?.let {
-            return Duration.ofSeconds(it.coerceAtLeast(0)).coerceAtMost(MAX_RETRY_AFTER)
+            return Duration
+                .ofSeconds(it.coerceAtLeast(0))
+                .coerceAtLeast(MIN_RETRY_DELAY)
+                .coerceAtMost(MAX_RETRY_AFTER)
         }
 
         return try {
             val target = ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()
             Duration
                 .between(clock.instant(), target)
-                .coerceAtLeast(Duration.ZERO)
+                .coerceAtLeast(MIN_RETRY_DELAY)
                 .coerceAtMost(MAX_RETRY_AFTER)
         } catch (_: DateTimeParseException) {
             null
@@ -87,5 +92,6 @@ class TelemetrySender(
         const val API_KEY_HEADER: String = "X-API-Key"
         private const val TELEMETRY_PATH = "/v1/telemetry"
         private val MAX_RETRY_AFTER: Duration = Duration.ofHours(1)
+        private val MIN_RETRY_DELAY: Duration = Duration.ofMillis(100)
     }
 }

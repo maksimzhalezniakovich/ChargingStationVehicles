@@ -49,6 +49,8 @@ class FleetGenerator(
     private fun loop() {
         val tickMillis = properties.tickInterval.toMillis().coerceAtLeast(1)
         val eventsPerTick = properties.targetRate * tickMillis / 1000.0
+        val eventIntervalSeconds =
+            properties.stationCount.toDouble() * properties.connectorsPerStation / properties.targetRate
         var carry = 0.0
         var nextTickAt = System.nanoTime()
 
@@ -59,7 +61,7 @@ class FleetGenerator(
 
             repeat(count) {
                 if (!running) return
-                val event = simulator.nextEvent(tickMillis / 1000.0)
+                val event = simulator.nextEvent(eventIntervalSeconds)
                 if (!outbox.offer(event)) return
                 metrics.generated.increment()
             }

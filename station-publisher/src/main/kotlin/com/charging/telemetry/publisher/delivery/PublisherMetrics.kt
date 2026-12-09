@@ -14,6 +14,7 @@ class PublisherMetrics(
     val retried: Counter = registry.counter("publisher.events.retried")
     val dlq: Counter = registry.counter("publisher.events.dlq")
     val dlqWriteFailed: Counter = registry.counter("publisher.events.dlq.write_failed")
+    val dlqDropped: Counter = registry.counter("publisher.events.dlq.dropped")
 
     val sendTimer: Timer =
         Timer

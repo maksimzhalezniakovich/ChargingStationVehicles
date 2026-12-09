@@ -71,7 +71,32 @@ class AuditController(
             )
         val body =
             StreamingResponseBody { output ->
-                clickHouseClient.stream(export.sql, export.params).use { it.copyTo(output) }
+                clickHouseClient.stream(export.sql, export.params).bufferedReader().use { reader ->
+                    val writer = output.writer(Charsets.UTF_8)
+                    val header = reader.readLine()
+                    if (header != null) {
+                        writer.write(header)
+                        writer.write("\n")
+                    }
+
+                    var rows = 0
+                    var line = reader.readLine()
+                    var truncated = false
+                    while (line != null) {
+                        if (rows >= export.maxRows) {
+                            truncated = true
+                            break
+                        }
+                        writer.write(line)
+                        writer.write("\n")
+                        rows++
+                        line = reader.readLine()
+                    }
+                    if (truncated) {
+                        writer.write("# WARNING: export truncated at ${export.maxRows} rows\n")
+                    }
+                    writer.flush()
+                }
             }
 
         return ResponseEntity

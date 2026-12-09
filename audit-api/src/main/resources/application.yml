@@ -11,6 +11,8 @@ spring:
     hikari:
       maximum-pool-size: 5
       read-only: true
+      connection-timeout: 5000
+      connection-init-sql: "SET statement_timeout = '5s'"
   jackson:
     property-naming-strategy: SNAKE_CASE
 
@@ -27,6 +29,7 @@ audit:
   max-page-size: ${AUDIT_MAX_PAGE_SIZE:1000}
   default-range-days: ${AUDIT_DEFAULT_RANGE_DAYS:30}
   max-export-rows: ${AUDIT_MAX_EXPORT_ROWS:1000000}
+  api-key: ${AUDIT_API_KEY:}
 
 springdoc:
   swagger-ui:

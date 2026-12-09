@@ -31,7 +31,8 @@
     },
     "schema_version": {
       "type": "integer",
-      "minimum": 1
+      "enum": [1],
+      "description": "Версия контракта события; поддерживается только 1"
     },
     "ingested_at": {
       "type": ["string", "null"],
@@ -79,7 +80,8 @@
         },
         "energy_kwh": {
           "type": ["number", "null"],
-          "minimum": 0
+          "minimum": 0,
+          "description": "Переданная энергия за интервал между событиями, кВт·ч"
         },
         "state": {
           "type": ["string", "null"],

@@ -48,14 +48,28 @@ class SenderPool(
 
     private fun workerLoop() {
         while (running && !Thread.currentThread().isInterrupted) {
-            val retry = outbox.pollRetry()
-            if (retry != null) {
-                process(retry.event, retry.attempt)
-                continue
-            }
+            try {
+                val retry = outbox.pollRetry()
+                if (retry != null) {
+                    process(retry.event, retry.attempt)
+                    continue
+                }
 
-            val event = outbox.pollFresh(POLL_TIMEOUT) ?: continue
-            process(event, 0)
+                val event = outbox.pollFresh(POLL_TIMEOUT) ?: continue
+                process(event, 0)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return
+            } catch (e: Exception) {
+                // Один сбой не должен навсегда убивать воркер и терять permit.
+                log.error("Неожиданная ошибка sender-воркера; воркер продолжает работу", e)
+                try {
+                    Thread.sleep(ERROR_BACKOFF_MILLIS)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+            }
         }
     }
 
@@ -63,30 +77,40 @@ class SenderPool(
         event: TelemetryEvent,
         attempt: Int,
     ) {
-        when (val result = sender.send(event)) {
-            SendResult.Accepted -> {
-                permanentErrorReported.set(false)
-                metrics.sent.increment()
-                outbox.complete()
-            }
-
-            is SendResult.Permanent -> {
-                if (permanentErrorReported.compareAndSet(false, true)) {
-                    log.warn(
-                        "Ingress отклонил событие {}: HTTP {}; событие записано в DLQ. " +
-                            "Дальнейшие постоянные ошибки видны в метрике publisher.events.dlq",
-                        event.eventId,
-                        result.status,
-                    )
+        try {
+            when (val result = sender.send(event)) {
+                SendResult.Accepted -> {
+                    permanentErrorReported.set(false)
+                    metrics.sent.increment()
+                    outbox.complete()
                 }
-                dlqWriter.write(event, result, attempt)
-                metrics.dlq.increment()
-                outbox.complete()
-            }
 
-            is SendResult.Retryable -> {
-                metrics.retried.increment()
-                outbox.scheduleRetry(event, attempt + 1, result.delay ?: backoff(attempt))
+                is SendResult.Permanent -> {
+                    if (permanentErrorReported.compareAndSet(false, true)) {
+                        log.warn(
+                            "Ingress отклонил событие {}: HTTP {}; событие записано в DLQ. " +
+                                "Дальнейшие постоянные ошибки видны в метрике publisher.events.dlq",
+                            event.eventId,
+                            result.status,
+                        )
+                    }
+                    dlqWriter.write(event, result, attempt)
+                    metrics.dlq.increment()
+                    outbox.complete()
+                }
+
+                is SendResult.Retryable -> {
+                    metrics.retried.increment()
+                    outbox.scheduleRetry(event, attempt + 1, result.delay ?: backoff(attempt))
+                }
+            }
+        } catch (e: Exception) {
+            log.error("Не удалось обработать событие {}; ставим в retry", event.eventId, e)
+            try {
+                outbox.scheduleRetry(event, attempt + 1, backoff(attempt))
+            } catch (retryError: Exception) {
+                log.error("Не удалось поставить событие {} в retry; освобождаем слот", event.eventId, retryError)
+                outbox.complete()
             }
         }
     }
@@ -108,5 +132,6 @@ class SenderPool(
     private companion object {
         private val POLL_TIMEOUT: Duration = Duration.ofMillis(50)
         private val STOP_TIMEOUT: Duration = Duration.ofSeconds(5)
+        private const val ERROR_BACKOFF_MILLIS = 100L
     }
 }
