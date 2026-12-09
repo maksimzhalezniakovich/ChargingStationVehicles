@@ -16,9 +16,11 @@ import org.springframework.stereotype.Component
 /**
  * Пишет сырые события в `raw_events`.
  *
- * Дедупликация двойная: `event_id` внутри батча и `ReplacingMergeTree` по ключу
- * `(station_id, event_ts, event_id)` в ClickHouse. Offset подтверждается только
- * после успешной вставки.
+ * Дедупликация двойная: в батче — по тому же ключу, что и в ClickHouse
+ * `(station_id, event_ts, event_id)`, в самой таблице — `ReplacingMergeTree`.
+ * Повтор события с тем же `event_id`, но другим `event_ts` — это отдельная
+ * строка и в ClickHouse, поэтому в батче он тоже не схлопывается.
+ * Offset подтверждается только после успешной вставки.
  */
 @Component
 class RawEventListener(
@@ -43,20 +45,22 @@ class RawEventListener(
                     if (row == null) {
                         dlqPublisher.publish(RAW_TABLE, record, "invalid_event")
                     }
-                    row
-                }.distinctBy { it.eventId }
+                    row?.let { PartitionedRow(record.partition(), it) }
+                }.distinctBy { Triple(it.row.stationId, it.row.eventTs, it.row.eventId) }
+
+        val insertedByPartition = rows.groupingBy { it.partition }.eachCount().mapValues { it.value.toLong() }
 
         try {
             if (rows.isNotEmpty()) {
-                client.insert(RAW_TABLE, rows.map(TelemetryJson::toJson))
+                client.insert(RAW_TABLE, rows.map { TelemetryJson.toJson(it.row) })
                 insertedRows.increment(rows.size.toDouble())
             }
         } catch (e: Exception) {
-            auditWriter.record(RAW_TABLE, records, 0, e.message)
+            auditWriter.record(RAW_TABLE, records, emptyMap(), e.message)
             throw e
         }
 
-        auditWriter.record(RAW_TABLE, records, rows.size, null)
+        auditWriter.record(RAW_TABLE, records, insertedByPartition, null)
         acknowledgment.acknowledge()
     }
 

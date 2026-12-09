@@ -63,6 +63,22 @@ docker compose up -d
 | Grafana | http://localhost:3000, `admin` / `admin` |
 
 Пароли и переменные для запуска сервисов вне Compose — в [.env.example](.env.example).
+Docker Compose читает `.env` автоматически, а Spring Boot — нет. Для `bootRun`
+из терминала экспортируйте переменные заранее:
+
+```bash
+# bash
+set -a; . ./.env; set +a
+```
+
+```powershell
+# PowerShell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([^#=]+)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), 'Process')
+    }
+}
+```
 
 ## Контракт события
 

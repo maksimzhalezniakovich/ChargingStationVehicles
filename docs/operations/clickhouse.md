@@ -23,7 +23,9 @@ ClickHouse — read side платформы. Сырые события живу�
 актуальную строку сразу.
 
 `ingest_audit` — журнал батчей: `loader`, `topic`, `partition`, `last_offset`,
-`batch_rows`, `inserted_rows`, `status`, `error`, `recorded_at`.
+`batch_rows`, `inserted_rows`, `status`, `error`, `recorded_at`. Строка пишется
+на каждую партицию батча, `inserted_rows` считается по этой партиции отдельно;
+при ошибке вставки в ней `0`.
 
 ## Загрузчик
 
@@ -32,7 +34,8 @@ ClickHouse — read side платформы. Сырые события живу�
 1. Получает батч (`max.poll.records`, по умолчанию 2000).
 2. Парсит JSON в `RawEventRow` / `AggregateRow`, отбрасывает битые записи
    и считает `clickhouse.loader.parse_errors`.
-3. Дедуплицирует батч по `event_id` (raw) или ключу окна (агрегаты).
+3. Дедуплицирует батч по ключу ClickHouse: `(station_id, event_ts, event_id)` для
+   raw и `(station_id, connector_id, window_start)` для агрегатов.
 4. Вставляет одной HTTP-операцией `INSERT ... FORMAT JSONEachRow`.
 5. Пишет строку в `ingest_audit`.
 6. Только после этого подтверждает offset.

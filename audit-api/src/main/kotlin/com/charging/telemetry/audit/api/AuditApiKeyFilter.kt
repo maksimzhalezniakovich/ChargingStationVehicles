@@ -9,6 +9,7 @@ import org.springframework.core.annotation.Order
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
+import java.security.MessageDigest
 
 /**
  * Опциональная аутентификация Audit API по API-ключу.
@@ -30,7 +31,7 @@ class AuditApiKeyFilter(
         filterChain: FilterChain,
     ) {
         val provided = request.getHeader(API_KEY_HEADER)
-        if (provided != properties.apiKey) {
+        if (!matches(provided)) {
             response.status = HttpServletResponse.SC_UNAUTHORIZED
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.characterEncoding = Charsets.UTF_8.name()
@@ -39,6 +40,14 @@ class AuditApiKeyFilter(
         }
         filterChain.doFilter(request, response)
     }
+
+    /** Сравнение постоянного времени: обычный `!=` утекает длину совпавшего префикса. */
+    private fun matches(provided: String?): Boolean =
+        provided != null &&
+            MessageDigest.isEqual(
+                provided.toByteArray(Charsets.UTF_8),
+                properties.apiKey.toByteArray(Charsets.UTF_8),
+            )
 
     private companion object {
         const val API_KEY_HEADER = "X-API-Key"
