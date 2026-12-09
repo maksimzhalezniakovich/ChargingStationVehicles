@@ -37,6 +37,8 @@ data class IngressProperties(
         val replicationFactor: Int = 1,
         @field:Min(1)
         val minInSyncReplicas: Int = 1,
+        /** Требовать RF >= 2 (production): иначе `acks=all` не защищает от потери. */
+        val requireHighAvailability: Boolean = false,
         val rawRetention: Duration = Duration.ofDays(7),
         val dlqRetention: Duration = Duration.ofDays(14),
         @field:NotBlank
@@ -45,6 +47,9 @@ data class IngressProperties(
         init {
             require(replicationFactor >= minInSyncReplicas) {
                 "replication-factor ($replicationFactor) должен быть не меньше min-insync-replicas ($minInSyncReplicas)"
+            }
+            require(!requireHighAvailability || replicationFactor >= 2) {
+                "require-high-availability=true требует replication-factor >= 2 (сейчас $replicationFactor)"
             }
         }
     }
@@ -67,5 +72,9 @@ data class IngressProperties(
         val stationTtl: Duration = Duration.ofSeconds(60),
         @field:Min(1)
         val maxSize: Long = 10_000,
+        /** Короткий TTL для «такого ключа нет»: защита базы от потока случайных ключей. */
+        val negativeTtl: Duration = Duration.ofSeconds(5),
+        @field:Min(1)
+        val negativeMaxSize: Long = 1_000,
     )
 }

@@ -31,9 +31,9 @@ class TelemetryIngestionService(
 ) {
     fun ingest(
         apiKey: String?,
-        rawBody: String,
+        bodyBytes: ByteArray,
     ): ResponseEntity<*> {
-        val bodyBytes = rawBody.toByteArray(StandardCharsets.UTF_8)
+        val rawBody = String(bodyBytes, StandardCharsets.UTF_8)
         if (bodyBytes.size > properties.maxBodyBytes) {
             return error(HttpStatus.CONTENT_TOO_LARGE, "payload_too_large", "request body exceeds limit")
         }

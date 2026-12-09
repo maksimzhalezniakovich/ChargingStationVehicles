@@ -57,7 +57,8 @@ Grafana — инфраструктурный контейнер, не Gradle-м�
    Production: RF=3, `min.insync.replicas=2`; локально RF=1/min ISR=1.
    Для проверки RF=3 есть `docker-compose.kafka-ha.yml` (3 брокера).
    Ingress публикует метрики `kafka.topic.*` и `kafka.consumer.lag` через
-   `KafkaTopicMonitor`; internal topics Streams создаёт сам.
+   `KafkaTopicMonitor` (включая `min.insync.replicas`); internal topics Streams
+   создаёт сам. `INGRESS_REQUIRE_HA=true` не даёт стартовать при RF<2.
 4. **Агрегация — Kafka Streams, не Flink.** Flink в проекте не используется.
 5. **PostgreSQL — control plane.** Реестр станций и ключей не участвует в горячем пути;
    ingress читает его через кэш.
@@ -68,7 +69,9 @@ Grafana — инфраструктурный контейнер, не Gradle-м�
    Grafana подключается к ClickHouse под пользователем `audit` с `GRANT SELECT`.
    Дашборды провижинятся как код из `docker/grafana`, образ Grafana — в
    `docker-compose.yml`. Если задан `AUDIT_API_KEY`, запросы к `/v1` требуют
-   `X-API-Key`; по умолчанию сервис открыт для локального стенда.
+   `X-API-Key`; `AUDIT_RATE_LIMIT_RPS` включает per-client rate limit (по умолчанию
+   выключен для локального стенда). Объём ответа ClickHouse ограничен
+   `max_result_bytes` и `max_memory_usage`.
 8. **NGINX Ingress** завершает TLS. mTLS и клиентские сертификаты не используются.
 9. **Publisher — эмулятор, не production-станция.** Парк по умолчанию 1500 × 1,
    целевой поток 1500 rps. Локальный буфер **in-memory**: переживает недоступность
@@ -79,7 +82,7 @@ Grafana — инфраструктурный контейнер, не Gradle-м�
 10. **Ingress подтверждает только после Kafka.** `202` возвращается после
     `acks=all`; своего outbox у ingress нет — Kafka durable inbox, publisher
     держит событие до `202`. Реестр в PostgreSQL читается через Caffeine-кэш
-    (TTL 60s), не в горячем пути. Ключ хранится как SHA-256; для демо используется
+    (TTL 60s) с отдельным коротким негативным кэшем (5s), не в горячем пути. Ключ хранится как SHA-256; для демо используется
     один операторский ключ `dev-station-key`. Невалидные аутентифицированные
     события уходят в `telemetry.dlq`; rate limit — 10 rps на станцию.
     Seed: 1500 станций × 1 коннектор через Flyway.

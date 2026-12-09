@@ -16,6 +16,8 @@ class TelemetryController(
     @PostMapping("/v1/telemetry", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun ingest(
         request: HttpServletRequest,
-        @RequestBody body: String,
+        // Байты, а не String: payload_hash должен считаться от исходного тела,
+        // а не от повторно закодированной строки.
+        @RequestBody body: ByteArray,
     ): ResponseEntity<*> = ingestionService.ingest(request.getHeader(properties.apiKeyHeader), body)
 }

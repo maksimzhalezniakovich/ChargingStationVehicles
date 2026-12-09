@@ -131,6 +131,7 @@ Ingress пишет в `telemetry.raw`:
 |---|---|
 | `kafka.topic.partitions{topic}` | Число партиций |
 | `kafka.topic.replication_factor{topic}` | Replication factor |
+| `kafka.topic.min_insync_replicas{topic}` | Фактический `min.insync.replicas` топика |
 | `kafka.topic.under_replicated_partitions{topic}` | Партиции, где ISR меньше числа реплик |
 | `kafka.topic.offline_partitions{topic}` | Партиции без живого лидера/ISR |
 | `kafka.topic.log_end_offset{topic}` | Суммарный log-end offset |

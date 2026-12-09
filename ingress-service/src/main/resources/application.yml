@@ -57,6 +57,8 @@ ingress:
     api-key-ttl: ${INGRESS_API_KEY_CACHE_TTL:60s}
     station-ttl: ${INGRESS_STATION_CACHE_TTL:60s}
     max-size: ${INGRESS_CACHE_MAX_SIZE:10000}
+    negative-ttl: ${INGRESS_NEGATIVE_CACHE_TTL:5s}
+    negative-max-size: ${INGRESS_NEGATIVE_CACHE_MAX_SIZE:1000}
   monitoring:
     interval: ${INGRESS_KAFKA_MONITOR_INTERVAL:30s}
     consumer-group: ${INGRESS_STREAMS_GROUP:streams-aggregator}

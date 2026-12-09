@@ -8,6 +8,7 @@ import org.apache.kafka.clients.admin.AdminClientConfig
 import org.apache.kafka.clients.admin.OffsetSpec
 import org.apache.kafka.clients.admin.TopicDescription
 import org.apache.kafka.common.TopicPartition
+import org.apache.kafka.common.config.ConfigResource
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.SmartLifecycle
@@ -72,6 +73,10 @@ class KafkaTopicMonitor(
                 .builder("kafka.topic.log_end_offset", stats) { it.logEndOffset.toDouble() }
                 .tag("topic", topic)
                 .register(meterRegistry)
+            Gauge
+                .builder("kafka.topic.min_insync_replicas", stats) { it.minInSyncReplicas.toDouble() }
+                .tag("topic", topic)
+                .register(meterRegistry)
         }
 
         Gauge
@@ -93,13 +98,14 @@ class KafkaTopicMonitor(
                     AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG to 5_000,
                 ),
             )
-        refresh()
 
+        // Первый refresh — в фоновом потоке: недоступный Kafka не должен
+        // задерживать старт контекста.
         val intervalMs =
             properties.monitoring.interval
                 .toMillis()
                 .coerceAtLeast(1_000)
-        scheduler.scheduleAtFixedRate({ refresh() }, intervalMs, intervalMs, TimeUnit.MILLISECONDS)
+        scheduler.scheduleAtFixedRate({ refresh() }, 0, intervalMs, TimeUnit.MILLISECONDS)
     }
 
     override fun stop() {
@@ -129,13 +135,23 @@ class KafkaTopicMonitor(
 
             val underReplicated = topicStats.values.sumOf { it.underReplicated }
             val previousUnderReplicated = lastUnderReplicated.getAndSet(underReplicated)
-            if (firstRefresh.compareAndSet(true, false) || underReplicated != previousUnderReplicated) {
+            val first = firstRefresh.compareAndSet(true, false)
+            if (first || underReplicated != previousUnderReplicated) {
                 log.info(
                     "Kafka: raw partitions={}, raw RF={}, dlq partitions={}, under-replicated={}",
                     topicStats[properties.topics.raw]?.partitions,
                     topicStats[properties.topics.raw]?.replicationFactor,
                     topicStats[properties.topics.dlq]?.partitions,
                     underReplicated,
+                )
+            }
+
+            val rawRf = topicStats[properties.topics.raw]?.replicationFactor ?: 0
+            if (rawRf == 1 && first) {
+                log.warn(
+                    "Kafka RF=1: acks=all не защищает от потери при отказе брокера. " +
+                        "Для production задайте INGRESS_TOPIC_REPLICATION_FACTOR=3, " +
+                        "INGRESS_MIN_INSYNC_REPLICAS=2 и INGRESS_REQUIRE_HA=true",
                 )
             }
         } catch (e: Exception) {
@@ -166,6 +182,16 @@ class KafkaTopicMonitor(
                 ).all()
                 .get(REFRESH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         stats.logEndOffset = offsets.values.sumOf { it.offset() }
+
+        val resource = ConfigResource(ConfigResource.Type.TOPIC, topic)
+        stats.minInSyncReplicas =
+            admin
+                .describeConfigs(listOf(resource))
+                .all()
+                .get(REFRESH_TIMEOUT_SECONDS, TimeUnit.SECONDS)[resource]
+                ?.get("min.insync.replicas")
+                ?.value()
+                ?.toIntOrNull() ?: 0
     }
 
     private fun updateConsumerLag() {
@@ -205,6 +231,9 @@ class KafkaTopicMonitor(
     }
 
     private class TopicStats {
+        @Volatile
+        var minInSyncReplicas: Int = 0
+
         @Volatile
         var partitions: Int = 0
 
