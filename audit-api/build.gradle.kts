@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.springdoc.openapi.starter.webmvc.ui)
     implementation(libs.micrometer.prometheus)
+    implementation(libs.caffeine)
     implementation(kotlin("reflect"))
 
     runtimeOnly(libs.postgresql)

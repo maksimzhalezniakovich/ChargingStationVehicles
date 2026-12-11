@@ -9,7 +9,7 @@ kotlin {
 dependencies {
     api(libs.jackson.databind)
     api(libs.jackson.module.kotlin)
-    api(libs.networknt.json.schema.validator)
+    implementation(libs.networknt.json.schema.validator)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit.jupiter)

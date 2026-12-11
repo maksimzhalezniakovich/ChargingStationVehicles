@@ -11,4 +11,8 @@ data class ClickHouseProperties(
     val password: String = "audit",
     val timeout: Duration = Duration.ofSeconds(30),
     val maxExecutionTime: Duration = Duration.ofSeconds(30),
+    /** Потолок объёма ответа ClickHouse: защита Audit API от OOM на широких запросах. */
+    val maxResultBytes: Long = 512L * 1024 * 1024,
+    /** Потолок памяти одного запроса на стороне ClickHouse. */
+    val maxMemoryUsage: Long = 1024L * 1024 * 1024,
 )

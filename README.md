@@ -356,9 +356,11 @@ curl -o aggregates.csv "http://localhost:8084/v1/aggregates/export.csv?granulari
 Запись невозможна: у пользователя ClickHouse `audit` только `GRANT SELECT`,
 write-endpoint'ов нет. Каждый запрос к `/v1/*` пишется в лог доступа.
 
-Аутентификация и rate limit пока не включены — сервис считается внутренним.
-Опционально можно задать `AUDIT_API_KEY`: тогда все запросы к `/v1` требуют
-заголовок `X-API-Key` с этим значением.
+Аутентификация включается опционально: если задан `AUDIT_API_KEY`, все запросы
+к `/v1` требуют заголовок `X-API-Key` с этим значением. Rate limit по умолчанию
+выключен; `AUDIT_RATE_LIMIT_RPS` и `AUDIT_RATE_LIMIT_BURST` включают per-client
+token bucket (ответ `429` с `Retry-After: 1`). Объём ответа ClickHouse ограничен
+`AUDIT_CLICKHOUSE_MAX_RESULT_BYTES` и `AUDIT_CLICKHOUSE_MAX_MEMORY_USAGE`.
 
 Подробно: [docs/operations/audit-api.md](docs/operations/audit-api.md).
 

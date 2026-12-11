@@ -35,3 +35,29 @@ jobs:
 
       - name: Validate Docker Compose
         run: docker compose config --quiet
+
+      - name: Validate HA Docker Compose
+        run: docker compose -f docker-compose.kafka-ha.yml config --quiet
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Start infrastructure
+        run: docker compose up -d --wait kafka postgres clickhouse
+
+      - name: Check Kafka, PostgreSQL and ClickHouse
+        run: |
+          curl -fsS "http://localhost:8123/ping"
+          docker compose exec -T postgres pg_isready -U charging -d charging
+          docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
+
+      - name: Stop infrastructure
+        if: always()
+        run: docker compose down -v

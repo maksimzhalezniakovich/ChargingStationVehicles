@@ -23,6 +23,8 @@ clickhouse:
   password: ${AUDIT_CLICKHOUSE_PASSWORD:audit}
   timeout: ${AUDIT_CLICKHOUSE_TIMEOUT:30s}
   max-execution-time: ${AUDIT_CLICKHOUSE_MAX_EXECUTION_TIME:30s}
+  max-result-bytes: ${AUDIT_CLICKHOUSE_MAX_RESULT_BYTES:536870912}
+  max-memory-usage: ${AUDIT_CLICKHOUSE_MAX_MEMORY_USAGE:1073741824}
 
 audit:
   default-page-size: ${AUDIT_DEFAULT_PAGE_SIZE:100}
@@ -30,6 +32,9 @@ audit:
   default-range-days: ${AUDIT_DEFAULT_RANGE_DAYS:30}
   max-export-rows: ${AUDIT_MAX_EXPORT_ROWS:1000000}
   api-key: ${AUDIT_API_KEY:}
+  rate-limit:
+    requests-per-second: ${AUDIT_RATE_LIMIT_RPS:0}
+    burst: ${AUDIT_RATE_LIMIT_BURST:100}
 
 springdoc:
   swagger-ui:

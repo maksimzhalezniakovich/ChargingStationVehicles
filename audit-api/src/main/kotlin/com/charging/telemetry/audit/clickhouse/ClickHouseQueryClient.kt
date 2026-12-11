@@ -104,6 +104,8 @@ class ClickHouseQueryClient(
                 // выполнения вернёт non-200, а не оборванный ответ со статусом 200.
                 put("wait_end_of_query", "1")
                 put("max_execution_time", maxExecutionSeconds())
+                put("max_result_bytes", properties.maxResultBytes.toString())
+                put("max_memory_usage", properties.maxMemoryUsage.toString())
                 put("output_format_json_quote_64bit_integers", "0")
                 params.forEach { (key, value) -> put("param_$key", value) }
             }.entries.joinToString("&") { (key, value) ->
