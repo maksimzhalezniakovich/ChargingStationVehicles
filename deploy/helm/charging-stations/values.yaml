@@ -67,6 +67,14 @@ apps:
     replicas: 1
     # RocksDB state store и changelog-восстановление.
     storage: 2Gi
+    # Общего лимита приложений (1Gi) не хватает: JVM-куча плюс нативная
+    # память RocksDB по 12 партициям дают OOMKilled на рабочей нагрузке.
+    resources:
+      requests:
+        cpu: 300m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
   clickhouseLoader:
     enabled: true
     replicas: 1

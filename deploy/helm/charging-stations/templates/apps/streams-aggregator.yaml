@@ -38,6 +38,11 @@ spec:
   # Один экземпляр: второй pod делит партиции через rebalance и на локальном
   # стенде только добавляет восстановление состояния.
   replicas: {{ .Values.apps.streamsAggregator.replicas }}
+  # State dir и RocksDB принадлежат ровно одному процессу: при RollingUpdate
+  # новый pod стартует рядом со старым и Kafka Streams падает на блокировке
+  # /data/streams-state/streams-aggregator. Recreate сначала останавливает старый.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "charging.selectorLabels" "streams-aggregator" | nindent 6 }}
@@ -83,7 +88,7 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 5
           resources:
-            {{- toYaml .Values.resources.app | nindent 12 }}
+            {{- toYaml (default .Values.resources.app .Values.apps.streamsAggregator.resources) | nindent 12 }}
       volumes:
         - name: state
           persistentVolumeClaim:
