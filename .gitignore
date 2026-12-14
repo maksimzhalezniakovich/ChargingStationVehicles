@@ -56,3 +56,6 @@ bin/
 crash.log
 override.tf
 override.tf.json
+# Kubeconfig кластера kind: провайдер пишет его в каталог Terraform,
+# внутри — client-certificate-data и client-key-data.
+deploy/terraform/*-config
