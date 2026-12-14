@@ -87,8 +87,13 @@ resources:
     requests:
       cpu: 200m
       memory: 512Mi
+    # JVM резервирует под кучу 75% лимита (MaxRAMPercentage=75), остальные 25%
+    # уходят на metaspace, code cache, стеки потоков и нативную память. На
+    # лимите 1Gi это 256Mi, а фактический overhead уже 170–315Mi (ingress при
+    # committed heap 165Mi занимает ~480Mi RSS): при росте кучи до максимума
+    # pod уходит в OOMKilled. 1.5Gi даёт ~384Mi на overhead.
     limits:
-      memory: 1Gi
+      memory: 1.5Gi
   kafka:
     requests:
       cpu: 500m
