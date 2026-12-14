@@ -37,7 +37,7 @@
 | `audit-api` | Read-only REST/CSV поверх ClickHouse | 8084 |
 
 Grafana — инфраструктурный контейнер, не Gradle-модуль: дашборды и datasource
-лежат в `docker/grafana`, порт 3000. Grafana читает ClickHouse под `audit`.
+лежат в `deploy/helm/charging-stations/files/grafana`, порт 3000. Grafana читает ClickHouse под `audit`.
 
 Правила зависимостей:
 
@@ -67,7 +67,7 @@ Grafana — инфраструктурный контейнер, не Gradle-м�
    `ReplacingMergeTree(version)`. Схема — `clickhouse-loader/src/main/resources/schema/clickhouse.sql`.
 7. **CQRS.** Audit API и Grafana только читают. Запись через Audit API невозможна;
    Grafana подключается к ClickHouse под пользователем `audit` с `GRANT SELECT`.
-   Дашборды провижинятся как код из `docker/grafana`, образ Grafana — в
+   Дашборды провижинятся как код из `deploy/helm/charging-stations/files/grafana`, образ Grafana — в
    `docker-compose.yml`. Если задан `AUDIT_API_KEY`, запросы к `/v1` требуют
    `X-API-Key`; `AUDIT_RATE_LIMIT_RPS` включает per-client rate limit (по умолчанию
    выключен для локального стенда). Объём ответа ClickHouse ограничен
@@ -181,6 +181,7 @@ PUBLISHER_LOAD_TEST=true ./gradlew :station-publisher:test --tests "*PublisherLo
 - `docs/operations/kafka.md` — топики, retention, HA-стенд и метрики Kafka.
 - `docs/operations/clickhouse.md` — схема, TTL, загрузчик, роллапы и сверка.
 - `docs/operations/grafana.md` — дашборды, datasource, read-only доступ и диагностика.
+- `docs/operations/local-kubernetes.md` — кластер kind, Helm-чарт, GHCR и self-hosted runner.
 - `docs/development/git-workflow.md` — процесс веток, коммитов и merge.
 - `docs/adr/README.md` — индекс ADR.
 - `docs/architecture/report.html` — отчёт для защиты архитектуры.
