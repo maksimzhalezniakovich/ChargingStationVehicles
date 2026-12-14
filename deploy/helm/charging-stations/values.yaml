@@ -111,5 +111,7 @@ resources:
     requests:
       cpu: 100m
       memory: 256Mi
+    # 512Mi мало: Grafana 13 с плагином ClickHouse и активными дашбордами
+    # уходила в OOMKilled (exit 137), и port-forward терял соединение с pod'ом.
     limits:
-      memory: 512Mi
+      memory: 1Gi
