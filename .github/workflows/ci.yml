@@ -61,3 +61,44 @@ jobs:
       - name: Stop infrastructure
         if: always()
         run: docker compose down -v
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v4.3.3
+
+      - name: Lint chart
+        run: helm lint deploy/helm/charging-stations
+
+      - name: Render chart
+        run: helm template charging deploy/helm/charging-stations --namespace charging > /dev/null
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/terraform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Validate configuration
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
