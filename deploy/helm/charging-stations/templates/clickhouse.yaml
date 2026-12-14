@@ -1,0 +1,114 @@
+# ClickHouse — read side. Схему таблиц применяет clickhouse-loader при старте
+# (schema/clickhouse.sql); здесь создаются только база и read-only пользователь.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clickhouse-init
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+data:
+  001-databases.sql: |
+    CREATE DATABASE IF NOT EXISTS {{ .Values.credentials.clickhouseDatabase }};
+  002-audit-user.sql: |
+    -- Read-only пользователь для Audit API и Grafana: только SELECT.
+    CREATE USER IF NOT EXISTS {{ .Values.credentials.auditUser }} IDENTIFIED BY '{{ .Values.credentials.auditPassword }}';
+    GRANT SELECT ON {{ .Values.credentials.clickhouseDatabase }}.* TO {{ .Values.credentials.auditUser }};
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "charging.selectorLabels" "clickhouse" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8123
+      targetPort: http
+    - name: native
+      port: 9000
+      targetPort: native
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: clickhouse
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  serviceName: clickhouse
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "charging.selectorLabels" "clickhouse" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "charging.labels" . | nindent 8 }}
+        {{- include "charging.selectorLabels" "clickhouse" | nindent 8 }}
+    spec:
+      containers:
+        - name: clickhouse
+          image: {{ .Values.infra.clickhouse.image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8123
+            - name: native
+              containerPort: 9000
+          env:
+            - name: CLICKHOUSE_DB
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: clickhouse-database
+            - name: CLICKHOUSE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: clickhouse-user
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: clickhouse-password
+            - name: CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT
+              value: "1"
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/clickhouse
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources.clickhouse | nindent 12 }}
+      volumes:
+        - name: init
+          configMap:
+            name: clickhouse-init
+            defaultMode: 0555
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: {{ .Values.infra.clickhouse.storage }}

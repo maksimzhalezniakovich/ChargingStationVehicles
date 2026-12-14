@@ -1,0 +1,16 @@
+# Общие переменные окружения сервисов. Секреты сюда не попадают — они в Secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "charging.configMapName" . }}
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+data:
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.config.kafkaBootstrapServers | quote }}
+  CLICKHOUSE_URL: {{ .Values.config.clickhouseUrl | quote }}
+  CLICKHOUSE_DATABASE: {{ .Values.credentials.clickhouseDatabase | quote }}
+  DB_URL: {{ .Values.config.dbUrl | quote }}
+  DB_USER: {{ .Values.credentials.postgresUser | quote }}
+  INGRESS_URL: {{ .Values.config.ingressUrl | quote }}
+  PUBLISHER_TARGET_RATE: {{ .Values.config.publisherTargetRate | quote }}
+  PUBLISHER_STATION_COUNT: {{ .Values.config.publisherStationCount | quote }}

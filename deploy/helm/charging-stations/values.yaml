@@ -1,0 +1,107 @@
+# Значения локального стенда ChargingStationVehicles.
+#
+# Состояние хранится в PVC внутри кластера. Пароли ниже — значения локального
+# стенда; для любого другого окружения передавайте их через --set-file или
+# отдельный values-файл, который не коммитится.
+
+image:
+  # Префикс образов приложений. Локально — charging/<module>:dev
+  # (образы загружаются в kind через `kind load docker-image`).
+  # В CI — ghcr.io/<owner>/charging-stations при теге коммита.
+  registry: charging
+  tag: dev
+  pullPolicy: IfNotPresent
+
+credentials:
+  postgresUser: charging
+  postgresPassword: charging
+  postgresDatabase: charging
+  clickhouseUser: default
+  clickhousePassword: charging
+  clickhouseDatabase: telemetry
+  auditUser: audit
+  auditPassword: audit
+  grafanaAdminUser: admin
+  grafanaAdminPassword: admin
+  # API-ключ publisher'а; тот же ключ засеян Flyway в реестр ingress.
+  publisherApiKey: dev-station-key
+  # Пусто — Audit API не требует X-API-Key (локальный стенд).
+  auditApiKey: ""
+
+# Общие параметры окружения приложений (не секреты).
+config:
+  kafkaBootstrapServers: kafka:9092
+  clickhouseUrl: http://clickhouse:8123
+  dbUrl: jdbc:postgresql://postgres:5432/charging
+  ingressUrl: http://ingress-service:8082
+  # Четыре CPU локальной машины не тянут 1500 rps вместе с Kafka и ClickHouse.
+  # Для стенда достаточно 300 rps: часовые окна всё равно наполняются.
+  publisherTargetRate: 300
+  publisherStationCount: 1500
+
+infra:
+  kafka:
+    image: apache/kafka:4.4.0
+    storage: 5Gi
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.9-alpine
+    storage: 5Gi
+  postgres:
+    image: postgres:17-alpine
+    storage: 2Gi
+  grafana:
+    image: grafana/grafana:13.2.7
+    storage: 1Gi
+
+apps:
+  stationPublisher:
+    enabled: true
+    replicas: 1
+    # Файл DLQ publisher'а.
+    storage: 1Gi
+  ingressService:
+    enabled: true
+    replicas: 1
+  streamsAggregator:
+    enabled: true
+    replicas: 1
+    # RocksDB state store и changelog-восстановление.
+    storage: 2Gi
+  clickhouseLoader:
+    enabled: true
+    replicas: 1
+  auditApi:
+    enabled: true
+    replicas: 1
+
+resources:
+  app:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  kafka:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+  clickhouse:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 3Gi
+  postgres:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  grafana:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi

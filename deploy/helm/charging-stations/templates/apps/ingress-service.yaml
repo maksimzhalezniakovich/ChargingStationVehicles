@@ -1,0 +1,69 @@
+# Ingress: валидация, API-ключи, Kafka producer. Подтверждает 202 только после
+# acks=all. Ждёт PostgreSQL (реестр) и Kafka, но падение зависимостей после
+# старта не блокирует pod: клиент получает 503, событие остаётся у publisher'а.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingress-service
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "charging.selectorLabels" "ingress-service" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingress-service
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.apps.ingressService.replicas }}
+  selector:
+    matchLabels:
+      {{- include "charging.selectorLabels" "ingress-service" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "charging.labels" . | nindent 8 }}
+        {{- include "charging.selectorLabels" "ingress-service" | nindent 8 }}
+    spec:
+      initContainers:
+        {{- include "charging.waitFor" (dict "host" "postgres" "port" 5432) | nindent 8 }}
+        {{- include "charging.waitFor" (dict "host" "kafka" "port" 9092) | nindent 8 }}
+      containers:
+        - name: ingress-service
+          image: {{ include "charging.appImage" (dict "root" $ "app" "ingress-service") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: {{ include "charging.configMapName" . }}
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: postgres-password
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources.app | nindent 12 }}

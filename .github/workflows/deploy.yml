@@ -1,0 +1,158 @@
+name: Deploy
+
+# Сборка образов в GHCR и деплой в локальный kind-кластер через self-hosted
+# runner. GitHub-hosted runner не подходит: kind-кластер живёт на машине
+# разработчика и не доступен из облака.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/charging-stations
+  CLUSTER_NAME: charging-local
+  RELEASE_NAME: charging
+  NAMESPACE: charging
+
+jobs:
+  images:
+    name: build ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - module: station-publisher
+            port: 8081
+          - module: ingress-service
+            port: 8082
+          - module: streams-aggregator
+            port: 8083
+          - module: audit-api
+            port: 8084
+          - module: clickhouse-loader
+            port: 8085
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Контекст — корень репозитория: параметризованный Dockerfile собирает
+      # один модуль по MODULE/PORT.
+      - name: Build and push ${{ matrix.module }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: |
+            MODULE=${{ matrix.module }}
+            PORT=${{ matrix.port }}
+          tags: |
+            ${{ env.IMAGE_REGISTRY }}/${{ matrix.module }}:${{ github.sha }}
+            ${{ env.IMAGE_REGISTRY }}/${{ matrix.module }}:latest
+          cache-from: type=gha,scope=${{ matrix.module }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.module }}
+
+  deploy:
+    name: deploy to kind
+    needs: images
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check tooling
+        shell: bash
+        run: |
+          docker version
+          kind version
+          kubectl version --client
+          helm version --short
+          terraform version
+
+      # Кластер принадлежит Terraform; если его нет (первый запуск или
+      # terraform destroy), workflow создаёт его заново.
+      - name: Ensure cluster
+        shell: bash
+        run: |
+          if ! kind get clusters | grep -qx "${CLUSTER_NAME}"; then
+            terraform -chdir=deploy/terraform init -input=false
+            terraform -chdir=deploy/terraform apply -auto-approve -input=false
+          fi
+          kubectl cluster-info
+
+      - name: Log in to GHCR
+        shell: bash
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # Образы забирает docker на хосте, а не kubelet: kind-load не требует
+      # настройки imagePullSecret в кластере и работает с приватными пакетами.
+      - name: Pull and load images
+        shell: bash
+        run: |
+          set -euo pipefail
+          for module in station-publisher ingress-service streams-aggregator audit-api clickhouse-loader; do
+            docker pull "${IMAGE_REGISTRY}/${module}:${GITHUB_SHA}"
+            kind load docker-image "${IMAGE_REGISTRY}/${module}:${GITHUB_SHA}" --name "${CLUSTER_NAME}"
+          done
+
+      - name: Helm upgrade
+        shell: bash
+        run: |
+          helm upgrade --install "${RELEASE_NAME}" deploy/helm/charging-stations \
+            --namespace "${NAMESPACE}" --create-namespace \
+            --set image.registry="${IMAGE_REGISTRY}" \
+            --set image.tag="${GITHUB_SHA}" \
+            --wait --timeout 15m
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          kubectl -n "${NAMESPACE}" get pods
+          for deployment in ingress-service station-publisher streams-aggregator clickhouse-loader audit-api; do
+            kubectl -n "${NAMESPACE}" rollout status "deployment/${deployment}" --timeout=180s
+          done
+          kubectl -n "${NAMESPACE}" port-forward svc/audit-api 18084:8084 &
+          PF_PID=$!
+          trap 'kill ${PF_PID} || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18084/actuator/health; then
+              echo
+              echo "audit-api доступен"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "audit-api не ответил за 60 секунд" >&2
+          kubectl -n "${NAMESPACE}" describe pods --selector=app.kubernetes.io/component=audit-api >&2 || true
+          exit 1
+
+      - name: Show state on failure
+        if: failure()
+        shell: bash
+        run: |
+          kubectl -n "${NAMESPACE}" get pods -o wide || true
+          kubectl -n "${NAMESPACE}" get events --sort-by=.lastTimestamp | tail -50 || true
+          helm -n "${NAMESPACE}" status "${RELEASE_NAME}" || true

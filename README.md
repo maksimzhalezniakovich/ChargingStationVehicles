@@ -182,7 +182,7 @@ Kafka — durable inbox между ingress и агрегацией.
 | `telemetry.agg.daily` | 12 | 3 | 2 | 30 дней |
 
 Локальный single-broker стенд использует RF=1/min ISR=1. Топики создаются
-идемпотентным скриптом `docker/kafka/create-topics.sh` через сервис `kafka-init`.
+идемпотентным скриптом `deploy/helm/charging-stations/files/kafka/create-topics.sh` через сервис `kafka-init`.
 
 Для проверки RF=3 и under-replicated partitions есть отдельный 3-брокерный стенд:
 
@@ -314,7 +314,7 @@ docker compose up -d grafana
 # http://localhost:3000, admin / admin
 ```
 
-Дашборды провижинятся как код из `docker/grafana/dashboards`:
+Дашборды провижинятся как код из `deploy/helm/charging-stations/files/grafana/dashboards`:
 
 | Дашборд | Содержимое |
 |---|---|
@@ -326,7 +326,7 @@ docker compose up -d grafana
 ради скорости — это оперативный обзор, возможны редкие дубликаты доставки.
 Аудиторские цифры — только в `audit-overview`/`audit-station` и Audit API.
 
-Источник данных и дашборды описаны в `docker/grafana/provisioning`. Плагин
+Источник данных и дашборды описаны в `deploy/helm/charging-stations/files/grafana/provisioning`. Плагин
 `grafana-clickhouse-datasource` устанавливается при первом старте контейнера,
 поэтому нужен доступ в интернет.
 
@@ -397,6 +397,20 @@ publisher отправляет быстрее, чем ingress успевает �
 оперативный Live-дашборд — задачей
 [#45](https://github.com/maksimzhalezniakovich/ChargingStationVehicles/issues/45).
 
+## Локальный Kubernetes
+
+Стенд целиком разворачивается в kind: Terraform создаёт кластер, Helm ставит
+Kafka, ClickHouse, PostgreSQL, Grafana и пять сервисов, GitHub Actions собирает
+образы в GHCR и деплоит их через self-hosted runner.
+
+```bash
+terraform -chdir=deploy/terraform apply -auto-approve
+helm upgrade --install charging deploy/helm/charging-stations \
+  --namespace charging --create-namespace --wait --timeout 10m
+```
+
+Подробно: [docs/operations/local-kubernetes.md](docs/operations/local-kubernetes.md).
+
 ## Разработка
 
 Основная ветка разработки — `develop`. Каждая задача ведётся в отдельной ветке
@@ -409,6 +423,7 @@ publisher отправляет быстрее, чем ingress успевает �
 ## Документация
 
 - [Git workflow](docs/development/git-workflow.md)
+- [Локальный Kubernetes](docs/operations/local-kubernetes.md) — kind, Helm, GHCR и self-hosted runner
 - [ADR — архитектурные решения](docs/adr/README.md)
 - [Архитектурный отчёт](docs/architecture/report.html) — v3.0; упоминает Flink, актуальное решение — Kafka Streams (ADR-0004)
 - [Пример события](docs/examples/telemetry-event.json)

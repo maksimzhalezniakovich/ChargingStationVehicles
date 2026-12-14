@@ -47,3 +47,12 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Terraform ###
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfstate.lock.info
+crash.log
+override.tf
+override.tf.json

@@ -132,7 +132,7 @@ services:
       KAFKA_REPLICATION_FACTOR: 3
       KAFKA_MIN_INSYNC_REPLICAS: 2
     volumes:
-      - ./docker/kafka/create-topics.sh:/opt/init/create-topics.sh:ro
+      - ./deploy/helm/charging-stations/files/kafka/create-topics.sh:/opt/init/create-topics.sh:ro
     restart: "no"
 
   kafka-ui:
