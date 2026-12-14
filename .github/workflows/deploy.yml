@@ -112,10 +112,15 @@ jobs:
           kubectl cluster-info
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      # Логин через действие, а не через `'$TOKEN' | docker login`: PowerShell
+      # 5.1 при передаче строки в нативный процесс добавляет UTF-8 BOM и CRLF,
+      # и ghcr.io получает испорченный пароль (`denied: denied`).
       - name: Log in to GHCR
-        run: |
-          '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       # Образы забирает docker на хосте, а не kubelet: kind-load не требует
       # настройки imagePullSecret в кластере и работает с приватными пакетами.
