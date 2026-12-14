@@ -78,81 +78,105 @@ jobs:
     permissions:
       contents: read
       packages: read
+    # Раннер — Windows-машина с Docker Desktop. `bash` из PATH там — WSL
+    # (C:\WINDOWS\system32\bash.exe), а дистрибутива WSL может не быть,
+    # поэтому шаги написаны на Windows PowerShell 5.1: он на раннере есть
+    # всегда, в отличие от PowerShell 7 (pwsh).
+    defaults:
+      run:
+        shell: powershell
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
       - name: Check tooling
-        shell: bash
         run: |
-          docker version
-          kind version
-          kubectl version --client
-          helm version --short
-          terraform version
+          docker version; if ($LASTEXITCODE -ne 0) { exit 1 }
+          kind version; if ($LASTEXITCODE -ne 0) { exit 1 }
+          kubectl version --client; if ($LASTEXITCODE -ne 0) { exit 1 }
+          helm version --short; if ($LASTEXITCODE -ne 0) { exit 1 }
+          terraform version; if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # Кластер принадлежит Terraform; если его нет (первый запуск или
       # terraform destroy), workflow создаёт его заново.
       - name: Ensure cluster
-        shell: bash
         run: |
-          if ! kind get clusters | grep -qx "${CLUSTER_NAME}"; then
+          $clusters = kind get clusters
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ($clusters -contains $env:CLUSTER_NAME)) {
             terraform -chdir=deploy/terraform init -input=false
+            if ($LASTEXITCODE -ne 0) { exit 1 }
             terraform -chdir=deploy/terraform apply -auto-approve -input=false
-          fi
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
           kubectl cluster-info
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Log in to GHCR
-        shell: bash
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        run: |
+          '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # Образы забирает docker на хосте, а не kubelet: kind-load не требует
       # настройки imagePullSecret в кластере и работает с приватными пакетами.
       - name: Pull and load images
-        shell: bash
         run: |
-          set -euo pipefail
-          for module in station-publisher ingress-service streams-aggregator audit-api clickhouse-loader; do
-            docker pull "${IMAGE_REGISTRY}/${module}:${GITHUB_SHA}"
-            kind load docker-image "${IMAGE_REGISTRY}/${module}:${GITHUB_SHA}" --name "${CLUSTER_NAME}"
-          done
+          $modules = @('station-publisher', 'ingress-service', 'streams-aggregator', 'audit-api', 'clickhouse-loader')
+          foreach ($module in $modules) {
+            $image = "$env:IMAGE_REGISTRY/${module}:$env:GITHUB_SHA"
+            docker pull $image
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            kind load docker-image $image --name $env:CLUSTER_NAME
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
 
       - name: Helm upgrade
-        shell: bash
         run: |
-          helm upgrade --install "${RELEASE_NAME}" deploy/helm/charging-stations \
-            --namespace "${NAMESPACE}" --create-namespace \
-            --set image.registry="${IMAGE_REGISTRY}" \
-            --set image.tag="${GITHUB_SHA}" \
-            --wait --timeout 15m
+          $helmArgs = @(
+            'upgrade', '--install', $env:RELEASE_NAME, 'deploy/helm/charging-stations',
+            '--namespace', $env:NAMESPACE, '--create-namespace',
+            '--set', "image.registry=$env:IMAGE_REGISTRY",
+            '--set', "image.tag=$env:GITHUB_SHA",
+            '--wait', '--timeout', '15m'
+          )
+          helm @helmArgs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Smoke test
-        shell: bash
         run: |
-          set -euo pipefail
-          kubectl -n "${NAMESPACE}" get pods
-          for deployment in ingress-service station-publisher streams-aggregator clickhouse-loader audit-api; do
-            kubectl -n "${NAMESPACE}" rollout status "deployment/${deployment}" --timeout=180s
-          done
-          kubectl -n "${NAMESPACE}" port-forward svc/audit-api 18084:8084 &
-          PF_PID=$!
-          trap 'kill ${PF_PID} || true' EXIT
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:18084/actuator/health; then
-              echo
-              echo "audit-api доступен"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "audit-api не ответил за 60 секунд" >&2
-          kubectl -n "${NAMESPACE}" describe pods --selector=app.kubernetes.io/component=audit-api >&2 || true
-          exit 1
+          $deployments = @('ingress-service', 'station-publisher', 'streams-aggregator', 'clickhouse-loader', 'audit-api')
+          kubectl -n $env:NAMESPACE get pods
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          foreach ($deployment in $deployments) {
+            kubectl -n $env:NAMESPACE rollout status "deployment/$deployment" --timeout=180s
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          $portForward = Start-Process -FilePath 'kubectl' -NoNewWindow -PassThru -ArgumentList @(
+            '-n', $env:NAMESPACE, 'port-forward', 'svc/audit-api', '18084:8084'
+          )
+          $healthy = $false
+          try {
+            for ($attempt = 1; $attempt -le 30; $attempt++) {
+              curl.exe -fsS 'http://127.0.0.1:18084/actuator/health'
+              if ($LASTEXITCODE -eq 0) { $healthy = $true; break }
+              Start-Sleep -Seconds 2
+            }
+          } finally {
+            if ($portForward -and -not $portForward.HasExited) {
+              Stop-Process -Id $portForward.Id -Force
+            }
+          }
+          if (-not $healthy) {
+            kubectl -n $env:NAMESPACE describe pods --selector=app.kubernetes.io/component=audit-api
+            Write-Host 'audit-api did not respond within 60 seconds'
+            exit 1
+          }
+          Write-Host 'audit-api is healthy'
 
       - name: Show state on failure
         if: failure()
-        shell: bash
+        continue-on-error: true
         run: |
-          kubectl -n "${NAMESPACE}" get pods -o wide || true
-          kubectl -n "${NAMESPACE}" get events --sort-by=.lastTimestamp | tail -50 || true
-          helm -n "${NAMESPACE}" status "${RELEASE_NAME}" || true
+          kubectl -n $env:NAMESPACE get pods -o wide
+          kubectl -n $env:NAMESPACE get events --sort-by=.lastTimestamp | Select-Object -Last 50
+          helm -n $env:NAMESPACE status $env:RELEASE_NAME
