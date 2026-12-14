@@ -1,0 +1,14 @@
+.git
+.github
+.gradle
+.idea
+.venv
+**/build
+build
+data
+deploy
+docker
+docs
+*.md
+docker-compose*.yml
+*.pdf
