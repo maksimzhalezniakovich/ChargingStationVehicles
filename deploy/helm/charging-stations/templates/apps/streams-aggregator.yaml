@@ -38,16 +38,20 @@ spec:
   # Один экземпляр: второй pod делит партиции через rebalance и на локальном
   # стенде только добавляет восстановление состояния.
   replicas: {{ .Values.apps.streamsAggregator.replicas }}
-  # State dir и RocksDB принадлежат ровно одному процессу: при RollingUpdate
-  # новый pod стартует рядом со старым и Kafka Streams падает на блокировке
-  # /data/streams-state/streams-aggregator. Recreate сначала останавливает старый.
+  # State dir и RocksDB принадлежат ровно одному процессу: при обычном
+  # RollingUpdate новый pod стартует рядом со старым, и Kafka Streams падает
+  # на блокировке /data/streams-state/streams-aggregator.
   #
-  # rollingUpdate: null обязателен: API-сервер когда-то проставил это поле по
-  # умолчанию, а при server-side apply (Helm 4) оно не исчезает само и делает
-  # объект невалидным («may not be specified when strategy type is Recreate»).
+  # `type: Recreate` здесь не подходит: API-сервер уже проставил Deployment'у
+  # spec.strategy.rollingUpdate, а Helm 4 применяет манифесты server-side apply
+  # и не удаляет отсутствующие поля — комбинация Recreate + rollingUpdate
+  # отклоняется валидацией. Поэтому RollingUpdate без surge и с maxUnavailable=1:
+  # при одной реплике старый pod гасится до создания нового, результат тот же.
   strategy:
-    type: Recreate
-    rollingUpdate: null
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "charging.selectorLabels" "streams-aggregator" | nindent 6 }}
