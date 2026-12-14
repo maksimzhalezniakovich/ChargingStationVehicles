@@ -1,0 +1,93 @@
+# Publisher — эмулятор парка. Буфер in-memory, поэтому после рестарта pod'а
+# неподтверждённые события теряются (см. CLAUDE.md, инвариант 9).
+# Файл DLQ переживает рестарт: он на PVC.
+apiVersion: v1
+kind: Service
+metadata:
+  name: station-publisher
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "charging.selectorLabels" "station-publisher" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: publisher-dlq
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.apps.stationPublisher.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: station-publisher
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.apps.stationPublisher.replicas }}
+  selector:
+    matchLabels:
+      {{- include "charging.selectorLabels" "station-publisher" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "charging.labels" . | nindent 8 }}
+        {{- include "charging.selectorLabels" "station-publisher" | nindent 8 }}
+    spec:
+      securityContext:
+        # uid/gid системного пользователя app из Dockerfile.
+        fsGroup: 999
+      initContainers:
+        {{- include "charging.waitFor" (dict "host" "ingress-service" "port" 8082) | nindent 8 }}
+      containers:
+        - name: station-publisher
+          image: {{ include "charging.appImage" (dict "root" $ "app" "station-publisher") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: {{ include "charging.configMapName" . }}
+          env:
+            - name: PUBLISHER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: publisher-api-key
+            - name: PUBLISHER_DLQ_PATH
+              value: /data/publisher-dlq.jsonl
+          volumeMounts:
+            - name: dlq
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources.app | nindent 12 }}
+      volumes:
+        - name: dlq
+          persistentVolumeClaim:
+            claimName: publisher-dlq

@@ -19,7 +19,7 @@ Kafka хранит сырые события между ingress и Kafka Streams
 
 ## Создание топиков
 
-Скрипт: `docker/kafka/create-topics.sh`. Он идемпотентен:
+Скрипт: `deploy/helm/charging-stations/files/kafka/create-topics.sh`. Он идемпотентен:
 
 - создаёт топик, если его нет;
 - приводит `retention.ms`, `min.insync.replicas`, `compression.type` и

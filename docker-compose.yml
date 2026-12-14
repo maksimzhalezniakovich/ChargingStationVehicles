@@ -44,7 +44,7 @@ services:
       KAFKA_REPLICATION_FACTOR: 1
       KAFKA_MIN_INSYNC_REPLICAS: 1
     volumes:
-      - ./docker/kafka/create-topics.sh:/opt/init/create-topics.sh:ro
+      - ./deploy/helm/charging-stations/files/kafka/create-topics.sh:/opt/init/create-topics.sh:ro
     restart: "no"
 
   kafka-ui:
@@ -118,8 +118,8 @@ services:
       CLICKHOUSE_AUDIT_PASSWORD: ${AUDIT_CLICKHOUSE_PASSWORD:-audit}
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./deploy/helm/charging-stations/files/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/helm/charging-stations/files/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       clickhouse:
         condition: service_healthy

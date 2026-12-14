@@ -1,0 +1,90 @@
+# Kafka Streams: дедупликация, часовые и суточные окна.
+# RocksDB state store и восстановление из changelog живут на PVC, поэтому
+# рестарт pod'а не перечитывает весь telemetry.raw заново.
+apiVersion: v1
+kind: Service
+metadata:
+  name: streams-aggregator
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "charging.selectorLabels" "streams-aggregator" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8083
+      targetPort: http
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: streams-state
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.apps.streamsAggregator.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: streams-aggregator
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  # Один экземпляр: второй pod делит партиции через rebalance и на локальном
+  # стенде только добавляет восстановление состояния.
+  replicas: {{ .Values.apps.streamsAggregator.replicas }}
+  selector:
+    matchLabels:
+      {{- include "charging.selectorLabels" "streams-aggregator" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "charging.labels" . | nindent 8 }}
+        {{- include "charging.selectorLabels" "streams-aggregator" | nindent 8 }}
+    spec:
+      securityContext:
+        # uid/gid системного пользователя app из Dockerfile.
+        fsGroup: 999
+      initContainers:
+        {{- include "charging.waitFor" (dict "host" "kafka" "port" 9092) | nindent 8 }}
+      containers:
+        - name: streams-aggregator
+          image: {{ include "charging.appImage" (dict "root" $ "app" "streams-aggregator") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8083
+          envFrom:
+            - configMapRef:
+                name: {{ include "charging.configMapName" . }}
+          env:
+            - name: STREAMS_STATE_DIR
+              value: /data/streams-state
+          volumeMounts:
+            - name: state
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 90
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources.app | nindent 12 }}
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: streams-state

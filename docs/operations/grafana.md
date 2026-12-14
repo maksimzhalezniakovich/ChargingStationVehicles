@@ -31,11 +31,11 @@ Grafana :3000 → ClickHouse HTTP :8123 (пользователь audit, GRANT S
 ```
 
 - Datasource `clickhouse-audit` провижинится из
-  `docker/grafana/provisioning/datasources/clickhouse.yaml`.
+  `deploy/helm/charging-stations/files/grafana/provisioning/datasources/clickhouse.yaml`.
 - Логин и пароль ClickHouse передаются в Grafana через переменные окружения
   `CLICKHOUSE_AUDIT_USER` и `CLICKHOUSE_AUDIT_PASSWORD`.
-- Дашборды читаются из `docker/grafana/dashboards` через провайдер
-  `docker/grafana/provisioning/dashboards/dashboards.yaml`.
+- Дашборды читаются из `deploy/helm/charging-stations/files/grafana/dashboards` через провайдер
+  `deploy/helm/charging-stations/files/grafana/provisioning/dashboards/dashboards.yaml`.
 - PostgreSQL в Grafana не подключается: справочник станций доступен через Audit API.
 
 ## Дашборды

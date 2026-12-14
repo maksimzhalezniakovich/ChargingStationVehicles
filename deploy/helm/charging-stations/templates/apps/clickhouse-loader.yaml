@@ -1,0 +1,73 @@
+# ClickHouse loader: батчевый consumer, подтверждает offset только после
+# успешной вставки. Схему таблиц применяет при старте.
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse-loader
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "charging.selectorLabels" "clickhouse-loader" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8085
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clickhouse-loader
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.apps.clickhouseLoader.replicas }}
+  selector:
+    matchLabels:
+      {{- include "charging.selectorLabels" "clickhouse-loader" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "charging.labels" . | nindent 8 }}
+        {{- include "charging.selectorLabels" "clickhouse-loader" | nindent 8 }}
+    spec:
+      initContainers:
+        {{- include "charging.waitFor" (dict "host" "kafka" "port" 9092) | nindent 8 }}
+        {{- include "charging.waitFor" (dict "host" "clickhouse" "port" 8123) | nindent 8 }}
+      containers:
+        - name: clickhouse-loader
+          image: {{ include "charging.appImage" (dict "root" $ "app" "clickhouse-loader") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8085
+          envFrom:
+            - configMapRef:
+                name: {{ include "charging.configMapName" . }}
+          env:
+            - name: CLICKHOUSE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: clickhouse-user
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: clickhouse-password
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 90
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources.app | nindent 12 }}

@@ -1,0 +1,83 @@
+# Audit API: read-only REST/CSV поверх ClickHouse и реестра станций.
+# Подключён к ClickHouse под пользователем audit (только SELECT).
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-api
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "charging.selectorLabels" "audit-api" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8084
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-api
+  labels:
+    {{- include "charging.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.apps.auditApi.replicas }}
+  selector:
+    matchLabels:
+      {{- include "charging.selectorLabels" "audit-api" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "charging.labels" . | nindent 8 }}
+        {{- include "charging.selectorLabels" "audit-api" | nindent 8 }}
+    spec:
+      initContainers:
+        {{- include "charging.waitFor" (dict "host" "postgres" "port" 5432) | nindent 8 }}
+        {{- include "charging.waitFor" (dict "host" "clickhouse" "port" 8123) | nindent 8 }}
+      containers:
+        - name: audit-api
+          image: {{ include "charging.appImage" (dict "root" $ "app" "audit-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8084
+          envFrom:
+            - configMapRef:
+                name: {{ include "charging.configMapName" . }}
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: postgres-password
+            - name: AUDIT_CLICKHOUSE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: audit-user
+            - name: AUDIT_CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: audit-password
+            - name: AUDIT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "charging.secretName" . }}
+                  key: audit-api-key
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources.app | nindent 12 }}
