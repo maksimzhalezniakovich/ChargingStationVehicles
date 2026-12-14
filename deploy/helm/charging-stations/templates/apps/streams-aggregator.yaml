@@ -41,8 +41,13 @@ spec:
   # State dir и RocksDB принадлежат ровно одному процессу: при RollingUpdate
   # новый pod стартует рядом со старым и Kafka Streams падает на блокировке
   # /data/streams-state/streams-aggregator. Recreate сначала останавливает старый.
+  #
+  # rollingUpdate: null обязателен: API-сервер когда-то проставил это поле по
+  # умолчанию, а при server-side apply (Helm 4) оно не исчезает само и делает
+  # объект невалидным («may not be specified when strategy type is Recreate»).
   strategy:
     type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "charging.selectorLabels" "streams-aggregator" | nindent 6 }}
